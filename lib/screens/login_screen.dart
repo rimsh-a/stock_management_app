@@ -1,5 +1,7 @@
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../utils/app_colors.dart';
 import 'home_screen.dart';
 
@@ -16,6 +18,35 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _rememberMe = false;
+  bool _isCheckingLogin = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkRememberedLogin();
+  }
+
+  // Check whether the user previously selected Remember Me.
+  Future<void> _checkRememberedLogin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+
+    if (!mounted) return;
+
+    if (isLoggedIn) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const HomeScreen(),
+        ),
+      );
+    } else {
+      setState(() {
+        _isCheckingLogin = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -24,20 +55,39 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const HomeScreen(),
-        ),
-      );
-    }
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final prefs = await SharedPreferences.getInstance();
+
+    // Save login status only if Remember Me is selected.
+    await prefs.setBool('isLoggedIn', _rememberMe);
+
+    if (!mounted) return;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const HomeScreen(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
+
+    // Show a loader while checking the saved login status.
+    if (_isCheckingLogin) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -197,7 +247,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: AppColors.primary,
                               ),
                               filled: true,
-                              fillColor: AppColors.background.withOpacity(0.45),
+                              fillColor:
+                                  AppColors.background.withOpacity(0.45),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide.none,
@@ -255,7 +306,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               filled: true,
-                              fillColor: AppColors.background.withOpacity(0.45),
+                              fillColor:
+                                  AppColors.background.withOpacity(0.45),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide.none,
@@ -278,28 +330,60 @@ class _LoginScreenState extends State<LoginScreen> {
                             },
                           ),
 
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
 
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Please contact the app owner to reset your password.',
-                                    ),
+                          // Remember Me Checkbox
+                          Row(
+                            children: [
+                              SizedBox(
+                                height: 35,
+                                width: 35,
+                                child: Checkbox(
+                                  value: _rememberMe,
+                                  activeColor: AppColors.primary,
+                                  side: const BorderSide(
+                                    color: AppColors.textSecondary,
                                   ),
-                                );
-                              },
-                              child: const Text(
-                                'Forgot Password?',
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _rememberMe = value ?? false;
+                                    });
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              const Text(
+                                'Remember Me',
                                 style: TextStyle(
-                                  color: AppColors.primary,
+                                  color: AppColors.textPrimary,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                            ),
+                              const Spacer(),
+                              TextButton(
+                                onPressed: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Please contact the app owner to reset your password.',
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'Forgot Password?',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
 
                           const SizedBox(height: 15),

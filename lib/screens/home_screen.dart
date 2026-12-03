@@ -1,7 +1,14 @@
-
 import 'package:flutter/material.dart';
-import '../widgets/bottom_nav_bar.dart';
+
 import '../utils/app_colors.dart';
+import '../widgets/bottom_nav_bar.dart';
+import 'product_screen.dart';
+import 'profile_screen.dart';
+import 'stockIn_screen.dart';
+import 'stockOut_screen.dart';
+import 'history_screen.dart';
+import 'staff/add_staff_screen.dart';
+import 'staff/edit_staff_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -11,249 +18,614 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   int currentIndex = 0;
 
   final List<Widget> screens = const [
     SizedBox(),
-    Center(child: Text('Products Screen')),
-    Center(child: Text('Stock In Screen')),
-    Center(child: Text('Stock Out Screen')),
-    Center(child: Text('Profile Screen')),
+    ProductsScreen(),
+    StockInScreen(),
+    StockOutScreen(),
+    ProfileScreen(),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: currentIndex == 0
-            ? _buildHomeScreen()
-            : screens[currentIndex],
-      ),
-      bottomNavigationBar: BottomNavBar(
-        currentIndex: currentIndex,
-        onTap: (index) {
-          setState(() {
-            currentIndex = index;
-          });
-        },
+  final int totalProducts = 4;
+  final int totalStockUnits = 666;
+  final int stockInToday = 45;
+  final int stockOutToday = 20;
+
+  final int inStock = 2;
+  final int lowStock = 0;
+  final int outOfStock = 2;
+
+  void _navigateTo(int index) {
+    setState(() {
+      currentIndex = index;
+    });
+  }
+
+  void _openDrawerPage(String title, IconData icon, String description) {
+    Navigator.pop(context);
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            PlaceholderPage(title: title, icon: icon, description: description),
       ),
     );
   }
 
-  // HOME SCREEN
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: AppColors.background,
+      drawer: _buildDrawer(),
+      body: SafeArea(
+        child: currentIndex == 0 ? _buildHomeScreen() : screens[currentIndex],
+      ),
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: currentIndex,
+        onTap: _navigateTo,
+      ),
+    );
+  }
+
+  // NAVIGATION DRAWER
+
+  Widget _buildDrawer() {
+    return Drawer(
+      backgroundColor: AppColors.background,
+      width: MediaQuery.of(context).size.width * 0.82,
+      child: SafeArea(
+        child: Column(
+          children: [
+            // DRAWER HEADER
+
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 25, 20, 22),
+              color: AppColors.primary,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 55,
+                    width: 55,
+                    decoration: BoxDecoration(
+                      color: AppColors.secondary,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: const Icon(
+                      Icons.inventory_2_rounded,
+                      color: AppColors.primary,
+                      size: 32,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Stock Management',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Inventory Management System',
+                    style: TextStyle(
+                      color: AppColors.white.withOpacity(0.75),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // DRAWER MENU
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                children: [
+                  // STOCK HISTORY
+
+                  _drawerHeading('INVENTORY'),
+
+                  _drawerItem(
+                    icon: Icons.history,
+                    title: 'Stock History',
+                    onTap: () {
+                      Navigator.pop(context);
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const StockHistoryScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  _drawerDivider(),
+
+                  // STAFF MANAGEMENT
+                  _drawerHeading('STAFF MANAGEMENT'),
+
+                  _drawerItem(
+                    icon: Icons.person_add_alt_1_outlined,
+                    title: 'Add New Staff Members',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AddStaffScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.edit_outlined,
+                    title: 'Edit Staff Details',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const EditStaffScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.admin_panel_settings_outlined,
+                    title: 'Assign Staff Roles',
+                    onTap: () => _openDrawerPage(
+                      'Assign Staff Roles',
+                      Icons.admin_panel_settings_outlined,
+                      'Assign roles and responsibilities to staff members.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.groups_outlined,
+                    title: 'View Staff Information',
+                    onTap: () => _openDrawerPage(
+                      'View Staff Information',
+                      Icons.groups_outlined,
+                      'View your store staff information.',
+                    ),
+                  ),
+
+                  _drawerDivider(),
+
+                  // REPORTS
+                  _drawerHeading('REPORTS'),
+
+                  _drawerItem(
+                    icon: Icons.inventory_outlined,
+                    title: 'Current Stock Report',
+                    onTap: () => _openDrawerPage(
+                      'Current Stock Report',
+                      Icons.inventory_outlined,
+                      'View the current quantity of all products.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.warning_amber_rounded,
+                    title: 'Low-Stock Report',
+                    onTap: () => _openDrawerPage(
+                      'Low-Stock Report',
+                      Icons.warning_amber_rounded,
+                      'View products that are running low on stock.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.production_quantity_limits,
+                    title: 'Out-of-Stock Report',
+                    onTap: () => _openDrawerPage(
+                      'Out-of-Stock Report',
+                      Icons.production_quantity_limits,
+                      'View products that have zero available quantity.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.shopping_bag_outlined,
+                    title: 'Purchase History Report',
+                    onTap: () => _openDrawerPage(
+                      'Purchase History Report',
+                      Icons.shopping_bag_outlined,
+                      'Purchase history reporting will be available in a future update.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.swap_horiz,
+                    title: 'Stock Movement Report',
+                    onTap: () => _openDrawerPage(
+                      'Stock Movement Report',
+                      Icons.swap_horiz,
+                      'View stock additions and reductions.',
+                    ),
+                  ),
+
+                  _drawerDivider(),
+
+                  // SETTINGS
+                  _drawerHeading('SETTINGS'),
+
+                  _drawerItem(
+                    icon: Icons.store_outlined,
+                    title: 'Store Information',
+                    onTap: () => _openDrawerPage(
+                      'Store Information',
+                      Icons.store_outlined,
+                      'Manage your store name and information.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.manage_accounts_outlined,
+                    title: 'Manage Employee Access',
+                    onTap: () => _openDrawerPage(
+                      'Manage Employee Access',
+                      Icons.manage_accounts_outlined,
+                      'Manage employee access and permissions.',
+                    ),
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.backup_outlined,
+                    title: 'Backup and Restore Local Data',
+                    onTap: () => _openDrawerPage(
+                      'Backup and Restore',
+                      Icons.backup_outlined,
+                      'Backup and restore your local inventory data.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(15),
+              child: Text(
+                'Stock Management System',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _drawerHeading(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 15, 15, 8),
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: AppColors.secondary,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _drawerItem({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      dense: true,
+      leading: Icon(icon, color: AppColors.primary, size: 21),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right,
+        color: AppColors.textSecondary,
+        size: 18,
+      ),
+      onTap: onTap,
+    );
+  }
+
+  Widget _drawerDivider() {
+    return const Divider(
+      color: AppColors.border,
+      height: 18,
+      indent: 18,
+      endIndent: 18,
+    );
+  }
+
+  // HOME DASHBOARD
+
   Widget _buildHomeScreen() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildHeader(),
           const SizedBox(height: 28),
-
-          _buildOverviewCard(),
+          _buildWelcomeCard(),
+          const SizedBox(height: 25),
+          _buildSectionTitle('Stock Overview'),
+          const SizedBox(height: 15),
+          _buildSummaryGrid(),
           const SizedBox(height: 28),
-
           _buildSectionTitle('Quick Actions'),
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 15),
           _buildQuickActions(),
           const SizedBox(height: 28),
-
+          _buildSectionTitle('Inventory Status'),
+          const SizedBox(height: 15),
+          _buildInventoryStatus(),
+          const SizedBox(height: 28),
+          _buildSectionTitle('Recent Activity'),
+          const SizedBox(height: 15),
           _buildRecentActivity(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 15),
         ],
       ),
     );
   }
 
   // HEADER
+
   Widget _buildHeader() {
     return Row(
       children: [
-        Expanded(
+        Material(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(14),
+          child: IconButton(
+            onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            icon: const Icon(Icons.menu, color: AppColors.white, size: 27),
+          ),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Welcome back!',
+              Text(
+                'STOCK MANAGEMENT',
                 style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
+                  fontSize: 12,
+                  letterSpacing: 1,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 3),
               Text(
-                'Manage your store inventory',
+                'Dashboard',
                 style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
                 ),
               ),
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.warmSand,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Icon(
-            Icons.person_outline_rounded,
-            color: AppColors.primary,
-            size: 28,
+        Material(
+          color: AppColors.warmSand,
+          shape: const CircleBorder(),
+          child: IconButton(
+            onPressed: () => _navigateTo(4),
+            icon: const Icon(
+              Icons.person_outline,
+              color: AppColors.primary,
+              size: 25,
+            ),
           ),
         ),
       ],
     );
   }
 
-  // SECTION TITLE
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 21,
-        fontWeight: FontWeight.bold,
+  // WELCOME CARD
+
+  Widget _buildWelcomeCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
         color: AppColors.primary,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Welcome Back!',
+                  style: TextStyle(
+                    color: AppColors.secondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                const Text(
+                  'Manage Your Inventory Easily',
+                  style: TextStyle(
+                    color: AppColors.white,
+                    fontSize: 21,
+                    height: 1.3,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Keep track of your stock activities in one place.',
+                  style: TextStyle(
+                    color: AppColors.white.withOpacity(0.8),
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Icon(
+            Icons.inventory_rounded,
+            color: AppColors.secondary,
+            size: 65,
+          ),
+        ],
       ),
     );
   }
 
-  // OVERVIEW CARD
-  Widget _buildOverviewCard() {
+  // SECTION TITLE
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.bold,
+        color: AppColors.textPrimary,
+      ),
+    );
+  }
+
+  // SUMMARY GRID
+
+  Widget _buildSummaryGrid() {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 13,
+      mainAxisSpacing: 13,
+      childAspectRatio: 1.35,
+      children: [
+        _buildSummaryCard(
+          title: 'Total Products',
+          value: '$totalProducts',
+          icon: Icons.inventory_2_outlined,
+          color: AppColors.primary,
+        ),
+        _buildSummaryCard(
+          title: 'Total Stock Units',
+          value: '$totalStockUnits',
+          icon: Icons.widgets_outlined,
+          color: AppColors.secondary,
+        ),
+        _buildSummaryCard(
+          title: 'Stock In Today',
+          value: '$stockInToday',
+          icon: Icons.arrow_downward_rounded,
+          color: AppColors.success,
+        ),
+        _buildSummaryCard(
+          title: 'Stock Out Today',
+          value: '$stockOutToday',
+          icon: Icons.arrow_upward_rounded,
+          color: AppColors.accent,
+        ),
+      ],
+    );
+  }
+
+  // SUMMARY CARD
+
+  Widget _buildSummaryCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color color,
+  }) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.18),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: AppColors.primary.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'Overview',
-            style: TextStyle(
-              fontSize: 21,
+          Icon(icon, color: color, size: 25),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 23,
               fontWeight: FontWeight.bold,
-              color: AppColors.white,
             ),
           ),
-          const SizedBox(height: 22),
-
-          Row(
-            children: [
-              Expanded(
-                child: _buildOverviewItem(
-                  icon: Icons.inventory_2_outlined,
-                  value: '120',
-                  label: 'Total Products',
-                ),
-              ),
-              _buildOverviewDivider(),
-              Expanded(
-                child: _buildOverviewItem(
-                  icon: Icons.warehouse_outlined,
-                  value: '850',
-                  label: 'Available Stock',
-                ),
-              ),
-              _buildOverviewDivider(),
-              Expanded(
-                child: _buildOverviewItem(
-                  icon: Icons.warning_amber_rounded,
-                  value: '08',
-                  label: 'Low Stock',
-                ),
-              ),
-            ],
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildOverviewItem({
-    required IconData icon,
-    required String value,
-    required String label,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          icon,
-          color: AppColors.secondary,
-          size: 25,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-            color: AppColors.white,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.white,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildOverviewDivider() {
-    return Container(
-      height: 75,
-      width: 1,
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      color: AppColors.white.withOpacity(0.25),
-    );
-  }
-
   // QUICK ACTIONS
+
   Widget _buildQuickActions() {
     return Row(
       children: [
         Expanded(
           child: _buildActionButton(
             title: 'Stock In',
-            subtitle: 'Add stock',
+            subtitle: 'Add new stock',
             icon: Icons.add_circle_outline,
-            onTap: () {
-              setState(() {
-                currentIndex = 2;
-              });
-            },
+            color: AppColors.primary,
+            onTap: () => _navigateTo(2),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 13),
         Expanded(
           child: _buildActionButton(
             title: 'Stock Out',
             subtitle: 'Remove stock',
             icon: Icons.remove_circle_outline,
-            onTap: () {
-              setState(() {
-                currentIndex = 3;
-              });
-            },
+            color: AppColors.accent,
+            onTap: () => _navigateTo(3),
           ),
         ),
       ],
@@ -264,40 +636,35 @@ class _HomeScreenState extends State<HomeScreen> {
     required String title,
     required String subtitle,
     required IconData icon,
+    required Color color,
     required VoidCallback onTap,
   }) {
     return Material(
-      color: AppColors.primary,
-      borderRadius: BorderRadius.circular(16),
+      color: color,
+      borderRadius: BorderRadius.circular(17),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: 20,
-            horizontal: 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 19),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                size: 32,
-                color: AppColors.white,
-              ),
-              const SizedBox(height: 10),
+              Icon(icon, color: AppColors.white, size: 30),
+              const SizedBox(height: 13),
               Text(
                 title,
                 style: const TextStyle(
                   color: AppColors.white,
-                  fontSize: 16,
+                  fontSize: 17,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: AppColors.white,
+                style: TextStyle(
+                  color: AppColors.white.withOpacity(0.8),
                   fontSize: 12,
                 ),
               ),
@@ -308,100 +675,281 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // RECENT ACTIVITY
-  Widget _buildRecentActivity() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionTitle('Recent Activity'),
-        const SizedBox(height: 16),
+  // INVENTORY STATUS
 
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.warmSand,
-            borderRadius: BorderRadius.circular(18),
+  Widget _buildInventoryStatus() {
+    final int total = inStock + lowStock + outOfStock;
+
+    final double inStockRatio = total == 0 ? 0 : inStock / total;
+    final double lowStockRatio = total == 0 ? 0 : lowStock / total;
+    final double outOfStockRatio = total == 0 ? 0 : outOfStock / total;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          _buildStatusRow(
+            title: 'In Stock',
+            count: inStock,
+            color: AppColors.success,
           ),
-          child: Column(
-            children: [
-              _buildActivityItem(
-                title: 'Stock In',
-                description: 'Rice - 20 kg added',
-                time: 'Today',
-                icon: Icons.add_circle_outline,
-                color: AppColors.success,
-              ),
-              const Divider(height: 28),
-              _buildActivityItem(
-                title: 'Stock Out',
-                description: 'Sugar - 5 kg removed',
-                time: 'Yesterday',
-                icon: Icons.remove_circle_outline,
-                color: AppColors.accent,
-              ),
-            ],
+          const SizedBox(height: 10),
+          _buildStatusBar(inStockRatio, AppColors.success),
+          const SizedBox(height: 18),
+          _buildStatusRow(
+            title: 'Low Stock',
+            count: lowStock,
+            color: AppColors.warning,
+          ),
+          const SizedBox(height: 10),
+          _buildStatusBar(lowStockRatio, AppColors.warning),
+          const SizedBox(height: 18),
+          _buildStatusRow(
+            title: 'Out of Stock',
+            count: outOfStock,
+            color: AppColors.error,
+          ),
+          const SizedBox(height: 10),
+          _buildStatusBar(outOfStockRatio, AppColors.error),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusRow({
+    required String title,
+    required int count,
+    required Color color,
+  }) {
+    return Row(
+      children: [
+        Container(
+          height: 10,
+          width: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Text(
+          '$count products',
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildActivityItem({
-    required String title,
-    required String description,
-    required String time,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            icon,
-            color: color,
-            size: 23,
-          ),
-        ),
-        const SizedBox(width: 12),
+  Widget _buildStatusBar(double value, Color color) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: 9,
+        backgroundColor: AppColors.warmSand,
+        valueColor: AlwaysStoppedAnimation<Color>(color),
+      ),
+    );
+  }
 
-        Expanded(
+  // RECENT ACTIVITY
+
+  Widget _buildRecentActivity() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          _buildActivityItem(
+            icon: Icons.arrow_downward_rounded,
+            title: 'Stock In',
+            subtitle: 'Incoming stock entry',
+            quantity: '+45 units',
+            color: AppColors.success,
+            showDivider: true,
+          ),
+          _buildActivityItem(
+            icon: Icons.arrow_upward_rounded,
+            title: 'Stock Out',
+            subtitle: 'Outgoing stock entry',
+            quantity: '-20 units',
+            color: AppColors.accent,
+            showDivider: false,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActivityItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String quantity,
+    required Color color,
+    required bool showDivider,
+  }) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Container(
+              height: 43,
+              width: 43,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 23),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              quantity,
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        if (showDivider) ...[
+          const SizedBox(height: 15),
+          const Divider(color: AppColors.border),
+          const SizedBox(height: 15),
+        ],
+      ],
+    );
+  }
+}
+
+// TEMPORARY PAGE FOR FEATURES THAT WILL BE DEVELOPED LATER
+
+class PlaceholderPage extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final String description;
+
+  const PlaceholderPage({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              Container(
+                height: 100,
+                width: 100,
+                decoration: BoxDecoration(
+                  color: AppColors.warmSand,
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: Icon(icon, color: AppColors.primary, size: 50),
+              ),
+              const SizedBox(height: 22),
               Text(
                 title,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 15,
+                  color: AppColors.primary,
+                  fontSize: 21,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 10),
               Text(
                 description,
-                style: TextStyle(
-                  fontSize: 13,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
                   color: AppColors.textSecondary,
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.warmSand,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Coming Soon',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-
-        Text(
-          time,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

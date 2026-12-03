@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+
 import '../utils/app_colors.dart';
 
 class BottomNavBar extends StatelessWidget {
@@ -71,9 +71,7 @@ class BottomNavBar extends StatelessWidget {
                       Icon(
                         icons[index],
                         size: 22,
-                        color: isSelected
-                            ? AppColors.primary
-                            : AppColors.white,
+                        color: isSelected ? AppColors.primary : AppColors.white,
                       ),
                       const SizedBox(height: 4),
                       Text(
