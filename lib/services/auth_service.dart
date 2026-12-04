@@ -1,11 +1,14 @@
+
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:bcrypt/bcrypt.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:isolate_manager/isolate_manager.dart';
 
 import '../database/database_helper.dart';
 import '../database/database_tables.dart';
+import 'auth_workers.dart';
 
 class AuthService {
   static bool _sessionActive = false;
@@ -13,6 +16,38 @@ class AuthService {
 
   Future get _db async {
     return await DatabaseHelper.instance.database;
+  }
+
+  // Generate password hash in background worker
+  Future<String> _hashPassword(String password) async {
+    return await IsolateManager.runFunction<String, String>(
+      generatePasswordHash,
+      password,
+    );
+  }
+
+  // Verify password using background worker
+  Future<bool> _verifyPassword(
+    String password,
+    String storedHash,
+  ) async {
+    debugPrint('VERIFY: Calling worker...');
+
+    final payload = jsonEncode([
+      password,
+      storedHash,
+    ]);
+
+    final bool result =
+        await IsolateManager.runFunction<bool, String>(
+      verifyPasswordHash,
+      payload,
+      isDebug: true,
+    );
+
+    debugPrint('VERIFY WORKER RESULT: $result');
+
+    return result;
   }
 
   // Check whether an account exists
@@ -49,7 +84,10 @@ class AuthService {
       throw Exception('Password must not exceed 72 bytes.');
     }
 
-    final existingUsers = await db.query(DatabaseTables.usersTable, limit: 1);
+    final existingUsers = await db.query(
+      DatabaseTables.usersTable,
+      limit: 1,
+    );
 
     if (existingUsers.isNotEmpty) {
       throw Exception('An account already exists.');
@@ -57,12 +95,9 @@ class AuthService {
 
     final recoveryCode = _generateRecoveryCode();
 
-    final passwordHash = BCrypt.hashpw(password, BCrypt.gensalt(logRounds: 12));
+    final passwordHash = await _hashPassword(password);
 
-    final recoveryCodeHash = BCrypt.hashpw(
-      recoveryCode,
-      BCrypt.gensalt(logRounds: 12),
-    );
+    final recoveryCodeHash = await _hashPassword(recoveryCode);
 
     await db.insert(DatabaseTables.usersTable, {
       'email': normalizedEmail,
@@ -80,9 +115,14 @@ class AuthService {
     required String password,
     required bool rememberMe,
   }) async {
+    debugPrint('LOGIN STEP 1: Login started');
+
     final db = await _db;
+    debugPrint('LOGIN STEP 2: Database connected');
 
     final normalizedEmail = email.trim().toLowerCase();
+
+    debugPrint('LOGIN STEP 3: Searching account');
 
     final result = await db.query(
       DatabaseTables.usersTable,
@@ -91,17 +131,31 @@ class AuthService {
       limit: 1,
     );
 
+    debugPrint('LOGIN STEP 4: Account query completed');
+
     if (result.isEmpty) {
+      debugPrint('LOGIN RESULT: Account not found');
       return false;
     }
 
     final storedHash = result.first['passwordHash'] as String;
 
-    final isPasswordCorrect = BCrypt.checkpw(password, storedHash);
+    debugPrint('LOGIN STEP 5: Password hash retrieved');
+    debugPrint('LOGIN STEP 6: Starting password verification worker');
+
+    final isPasswordCorrect = await _verifyPassword(
+      password,
+      storedHash,
+    );
+
+    debugPrint('LOGIN STEP 7: Password verification completed');
 
     if (!isPasswordCorrect) {
+      debugPrint('LOGIN RESULT: Incorrect password');
       return false;
     }
+
+    debugPrint('LOGIN STEP 8: Password correct');
 
     _sessionActive = true;
     _currentEmail = normalizedEmail;
@@ -109,10 +163,15 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
 
     if (rememberMe) {
-      await prefs.setString('authRememberedEmail', normalizedEmail);
+      await prefs.setString(
+        'authRememberedEmail',
+        normalizedEmail,
+      );
     } else {
       await prefs.remove('authRememberedEmail');
     }
+
+    debugPrint('LOGIN STEP 9: Login completed successfully');
 
     return true;
   }
@@ -210,7 +269,7 @@ class AuthService {
 
     final storedHash = user['passwordHash'] as String;
 
-    final isCurrentPasswordCorrect = BCrypt.checkpw(
+    final isCurrentPasswordCorrect = await _verifyPassword(
       currentPassword,
       storedHash,
     );
@@ -219,10 +278,7 @@ class AuthService {
       return false;
     }
 
-    final newPasswordHash = BCrypt.hashpw(
-      newPassword,
-      BCrypt.gensalt(logRounds: 12),
-    );
+    final newPasswordHash = await _hashPassword(newPassword);
 
     await db.update(
       DatabaseTables.usersTable,
@@ -267,7 +323,7 @@ class AuthService {
 
     final storedRecoveryHash = user['recoveryCodeHash'] as String;
 
-    final isRecoveryCodeCorrect = BCrypt.checkpw(
+    final isRecoveryCodeCorrect = await _verifyPassword(
       recoveryCode.trim().toUpperCase(),
       storedRecoveryHash,
     );
@@ -276,10 +332,7 @@ class AuthService {
       return false;
     }
 
-    final newPasswordHash = BCrypt.hashpw(
-      newPassword,
-      BCrypt.gensalt(logRounds: 12),
-    );
+    final newPasswordHash = await _hashPassword(newPassword);
 
     await db.update(
       DatabaseTables.usersTable,
