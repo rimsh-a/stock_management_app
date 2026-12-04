@@ -9,6 +9,13 @@ import 'stockOut_screen.dart';
 import 'history_screen.dart';
 import 'staff/add_staff_screen.dart';
 import 'staff/edit_staff_screen.dart';
+import 'staff/assign_staff_role_screen.dart';
+import 'staff/view_staff_screen.dart';
+import 'reports/current_stock_screen.dart';
+import 'reports/low_stock_screen.dart';
+import 'reports/stock_movement_screen.dart';
+import 'setting/store_information_screen.dart';
+import 'setting/manage_employee_access_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -184,21 +191,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   _drawerItem(
                     icon: Icons.admin_panel_settings_outlined,
                     title: 'Assign Staff Roles',
-                    onTap: () => _openDrawerPage(
-                      'Assign Staff Roles',
-                      Icons.admin_panel_settings_outlined,
-                      'Assign roles and responsibilities to staff members.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AssignStaffRoleScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerItem(
                     icon: Icons.groups_outlined,
                     title: 'View Staff Information',
-                    onTap: () => _openDrawerPage(
-                      'View Staff Information',
-                      Icons.groups_outlined,
-                      'View your store staff information.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ViewStaffScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerDivider(),
@@ -209,51 +225,44 @@ class _HomeScreenState extends State<HomeScreen> {
                   _drawerItem(
                     icon: Icons.inventory_outlined,
                     title: 'Current Stock Report',
-                    onTap: () => _openDrawerPage(
-                      'Current Stock Report',
-                      Icons.inventory_outlined,
-                      'View the current quantity of all products.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const CurrentStockScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerItem(
                     icon: Icons.warning_amber_rounded,
                     title: 'Low-Stock Report',
-                    onTap: () => _openDrawerPage(
-                      'Low-Stock Report',
-                      Icons.warning_amber_rounded,
-                      'View products that are running low on stock.',
-                    ),
-                  ),
-
-                  _drawerItem(
-                    icon: Icons.production_quantity_limits,
-                    title: 'Out-of-Stock Report',
-                    onTap: () => _openDrawerPage(
-                      'Out-of-Stock Report',
-                      Icons.production_quantity_limits,
-                      'View products that have zero available quantity.',
-                    ),
-                  ),
-
-                  _drawerItem(
-                    icon: Icons.shopping_bag_outlined,
-                    title: 'Purchase History Report',
-                    onTap: () => _openDrawerPage(
-                      'Purchase History Report',
-                      Icons.shopping_bag_outlined,
-                      'Purchase history reporting will be available in a future update.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const LowStockScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerItem(
                     icon: Icons.swap_horiz,
                     title: 'Stock Movement Report',
-                    onTap: () => _openDrawerPage(
-                      'Stock Movement Report',
-                      Icons.swap_horiz,
-                      'View stock additions and reductions.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const StockMovementScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerDivider(),
@@ -264,21 +273,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   _drawerItem(
                     icon: Icons.store_outlined,
                     title: 'Store Information',
-                    onTap: () => _openDrawerPage(
-                      'Store Information',
-                      Icons.store_outlined,
-                      'Manage your store name and information.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const StoreInformationScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerItem(
                     icon: Icons.manage_accounts_outlined,
                     title: 'Manage Employee Access',
-                    onTap: () => _openDrawerPage(
-                      'Manage Employee Access',
-                      Icons.manage_accounts_outlined,
-                      'Manage employee access and permissions.',
-                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const ManageEmployeeAccessScreen(),
+                        ),
+                      );
+                    },
                   ),
 
                   _drawerItem(
