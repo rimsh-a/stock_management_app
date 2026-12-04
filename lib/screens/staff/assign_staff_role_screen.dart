@@ -1,5 +1,8 @@
 
 import 'package:flutter/material.dart';
+
+import '../../database/database_helper.dart';
+import '../../database/database_tables.dart';
 import '../../utils/app_colors.dart';
 
 class AssignStaffRoleScreen extends StatefulWidget {
@@ -20,53 +23,75 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
     'Employee',
   ];
 
-  final List<Map<String, String>> _staffMembers = [
-    {
-      'name': 'Ali Ahmed',
-      'email': 'ali@gmail.com',
-      'phone': '03001234567',
-      'role': 'Manager',
-      'newRole': 'Manager',
-    },
-    {
-      'name': 'Usman Khan',
-      'email': 'usman@gmail.com',
-      'phone': '03111234567',
-      'role': 'Cashier',
-      'newRole': 'Cashier',
-    },
-    {
-      'name': 'Hassan Raza',
-      'email': 'hassan@gmail.com',
-      'phone': '03221234567',
-      'role': 'Storekeeper',
-      'newRole': 'Storekeeper',
-    },
-    {
-      'name': 'Ahmed Ali',
-      'email': 'ahmed@gmail.com',
-      'phone': '03331234567',
-      'role': 'Employee',
-      'newRole': 'Employee',
-    },
-  ];
+  List<Map<String, dynamic>> _staffMembers = [];
 
   String _searchQuery = '';
 
-  List<Map<String, String>> get _filteredStaff {
+  bool _isLoading = true;
+  int? _savingStaffId;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStaff();
+  }
+
+  Future<void> _loadStaff() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final db = await DatabaseHelper.instance.database;
+
+      final result = await db.query(
+        DatabaseTables.staffTable,
+        orderBy: 'id DESC',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _staffMembers = result.map((staff) {
+          final role = (staff['role'] ?? 'Employee').toString();
+
+          return {
+            ...staff,
+            'newRole': _roles.contains(role) ? role : 'Employee',
+          };
+        }).toList();
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Unable to load staff members.';
+      });
+
+      debugPrint('Error loading staff: $e');
+    }
+  }
+
+  List<Map<String, dynamic>> get _filteredStaff {
+    final query = _searchQuery.toLowerCase().trim();
+
     return _staffMembers.where((staff) {
-      return staff['name']!
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()) ||
-          staff['role']!
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase());
+      final name = (staff['name'] ?? '').toString().toLowerCase();
+      final role = (staff['role'] ?? '').toString().toLowerCase();
+
+      return name.contains(query) || role.contains(query);
     }).toList();
   }
 
-  void _saveRole(Map<String, String> staff) {
-    final oldRole = staff['role'];
-    final newRole = staff['newRole'];
+  Future<void> _saveRole(Map<String, dynamic> staff) async {
+    final staffId = staff['id'] as int;
+    final oldRole = (staff['role'] ?? '').toString();
+    final newRole = (staff['newRole'] ?? '').toString();
 
     if (oldRole == newRole) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -78,17 +103,64 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
     }
 
     setState(() {
-      staff['role'] = newRole!;
+      _savingStaffId = staffId;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${staff['name']} role updated to $newRole.',
+    try {
+      final db = await DatabaseHelper.instance.database;
+
+      final updatedRows = await db.update(
+        DatabaseTables.staffTable,
+        {
+          'role': newRole,
+        },
+        where: 'id = ?',
+        whereArgs: [staffId],
+      );
+
+      if (!mounted) return;
+
+      if (updatedRows > 0) {
+        setState(() {
+          staff['role'] = newRole;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${staff['name']} role updated to $newRole.',
+            ),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Staff member not found.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+
+        await _loadStaff();
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating staff role: $e'),
+          backgroundColor: AppColors.error,
         ),
-        backgroundColor: AppColors.success,
-      ),
-    );
+      );
+
+      debugPrint('Error updating staff role: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingStaffId = null;
+        });
+      }
+    }
   }
 
   @override
@@ -112,6 +184,13 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
         backgroundColor: AppColors.primary,
         iconTheme: const IconThemeData(color: AppColors.white),
         elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: _loadStaff,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -119,15 +198,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
             _buildHeader(),
             _buildSearchField(),
             Expanded(
-              child: _filteredStaff.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                      itemCount: _filteredStaff.length,
-                      itemBuilder: (context, index) {
-                        return _buildStaffCard(_filteredStaff[index]);
-                      },
-                    ),
+              child: _buildStaffList(),
             ),
           ],
         ),
@@ -175,7 +246,9 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
               ),
               const SizedBox(width: 10),
               Text(
-                '${_staffMembers.length} Staff Members',
+                _isLoading
+                    ? 'Loading staff members...'
+                    : '${_staffMembers.length} Staff Members',
                 style: const TextStyle(
                   color: AppColors.white,
                   fontWeight: FontWeight.w600,
@@ -238,7 +311,50 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
     );
   }
 
-  Widget _buildStaffCard(Map<String, String> staff) {
+  Widget _buildStaffList() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: AppColors.primary,
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return _buildMessage(
+        Icons.error_outline,
+        _errorMessage!,
+        buttonText: 'Try Again',
+        onPressed: _loadStaff,
+      );
+    }
+
+    final staff = _filteredStaff;
+
+    if (staff.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      itemCount: staff.length,
+      itemBuilder: (context, index) {
+        return _buildStaffCard(staff[index]);
+      },
+    );
+  }
+
+  Widget _buildStaffCard(Map<String, dynamic> staff) {
+    final staffId = staff['id'] as int;
+    final name = (staff['name'] ?? 'N/A').toString();
+    final email = (staff['email'] ?? 'N/A').toString();
+    final phone = (staff['phone'] ?? 'N/A').toString();
+    final currentRole = (staff['role'] ?? 'Employee').toString();
+
+    final isSaving = _savingStaffId == staffId;
+
+    final newRole = (staff['newRole'] ?? currentRole).toString();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -276,7 +392,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        staff['name']!,
+                        name,
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.bold,
@@ -285,7 +401,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        staff['email']!,
+                        email,
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -293,7 +409,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        staff['phone']!,
+                        phone,
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -334,7 +450,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                   ),
                   const SizedBox(width: 7),
                   Text(
-                    staff['role']!,
+                    currentRole,
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
@@ -354,7 +470,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: staff['newRole'],
+              value: newRole,
               isExpanded: true,
               decoration: InputDecoration(
                 prefixIcon: const Icon(
@@ -387,21 +503,34 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                   child: Text(role),
                 );
               }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    staff['newRole'] = value;
-                  });
-                }
-              },
+              onChanged: isSaving
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() {
+                          staff['newRole'] = value;
+                        });
+                      }
+                    },
             ),
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => _saveRole(staff),
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('Save Changes'),
+                onPressed: isSaving ? null : () => _saveRole(staff),
+                icon: isSaving
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          color: AppColors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(
+                  isSaving ? 'Saving...' : 'Save Changes',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: AppColors.white,
@@ -419,25 +548,50 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
   }
 
   Widget _buildEmptyState() {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.people_outline,
-            size: 55,
-            color: AppColors.textSecondary,
-          ),
-          SizedBox(height: 12),
-          Text(
-            'No staff members found',
-            style: TextStyle(
+    return _buildMessage(
+      Icons.people_outline,
+      _staffMembers.isEmpty
+          ? 'No staff members registered yet.'
+          : 'No staff members found.',
+    );
+  }
+
+  Widget _buildMessage(
+    IconData icon,
+    String message, {
+    String? buttonText,
+    VoidCallback? onPressed,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 55,
               color: AppColors.textSecondary,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            if (buttonText != null && onPressed != null) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onPressed,
+                child: Text(buttonText),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../database/database_helper.dart';
+import '../../database/database_tables.dart';
 import '../../utils/app_colors.dart';
 
 class ManageEmployeeAccessScreen extends StatefulWidget {
@@ -12,51 +16,11 @@ class ManageEmployeeAccessScreen extends StatefulWidget {
 
 class _ManageEmployeeAccessScreenState
     extends State<ManageEmployeeAccessScreen> {
-  // Sample employees
-  final List<Map<String, dynamic>> _employees = [
-    {
-      'name': 'Ali Ahmed',
-      'role': 'Manager',
-      'permissions': {
-        'Delete Products': false,
-        'Edit Staff Details': false,
-        'Assign Staff Roles': false,
-        'Change Store Settings': false,
-      },
-    },
-    {
-      'name': 'Usman Khan',
-      'role': 'Cashier',
-      'permissions': {
-        'Delete Products': false,
-        'Edit Staff Details': false,
-        'Assign Staff Roles': false,
-        'Change Store Settings': false,
-      },
-    },
-    {
-      'name': 'Hassan Raza',
-      'role': 'Storekeeper',
-      'permissions': {
-        'Delete Products': false,
-        'Edit Staff Details': false,
-        'Assign Staff Roles': false,
-        'Change Store Settings': false,
-      },
-    },
-    {
-      'name': 'Ahmed Ali',
-      'role': 'Employee',
-      'permissions': {
-        'Delete Products': false,
-        'Edit Staff Details': false,
-        'Assign Staff Roles': false,
-        'Change Store Settings': false,
-      },
-    },
-  ];
+  final List<Map<String, dynamic>> _employees = [];
 
   int? _selectedEmployeeIndex;
+  bool _isLoading = true;
+  bool _isSaving = false;
 
   final List<Map<String, dynamic>> _permissionItems = [
     {
@@ -81,6 +45,117 @@ class _ManageEmployeeAccessScreenState
     },
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadEmployees();
+  }
+
+  // Load employees and their permissions from SQLite
+  Future<void> _loadEmployees() async {
+    try {
+      final db = await DatabaseHelper.instance.database;
+
+      var staffList = await db.query(
+        DatabaseTables.staffTable,
+        orderBy: 'id ASC',
+      );
+
+      // Insert sample employees only if staff table is empty.
+      if (staffList.isEmpty) {
+        final sampleEmployees = [
+          {
+            'name': 'Ali Ahmed',
+            'role': 'Manager',
+          },
+          {
+            'name': 'Usman Khan',
+            'role': 'Cashier',
+          },
+          {
+            'name': 'Hassan Raza',
+            'role': 'Storekeeper',
+          },
+          {
+            'name': 'Ahmed Ali',
+            'role': 'Employee',
+          },
+        ];
+
+        await db.transaction((txn) async {
+          for (final employee in sampleEmployees) {
+            await txn.insert(
+              DatabaseTables.staffTable,
+              {
+                'name': employee['name'],
+                'role': employee['role'],
+              },
+            );
+          }
+        });
+
+        staffList = await db.query(
+          DatabaseTables.staffTable,
+          orderBy: 'id ASC',
+        );
+      }
+
+      final loadedEmployees = <Map<String, dynamic>>[];
+
+      for (final staff in staffList) {
+        final staffId = staff['id'] as int;
+
+        final permissionRows = await db.query(
+          DatabaseTables.permissionsTable,
+          where: 'staffId = ?',
+          whereArgs: [staffId],
+        );
+
+        final permissions = <String, bool>{
+          for (final item in _permissionItems)
+            item['title'] as String: false,
+        };
+
+        for (final row in permissionRows) {
+          final permissionName = row['permission'] as String;
+
+          if (permissions.containsKey(permissionName)) {
+            permissions[permissionName] =
+                (row['isAllowed'] as int) == 1;
+          }
+        }
+
+        loadedEmployees.add({
+          'id': staffId,
+          'name': staff['name'] ?? '',
+          'role': staff['role'] ?? 'Employee',
+          'permissions': permissions,
+        });
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _employees.clear();
+        _employees.addAll(loadedEmployees);
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to load employees: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   void _selectEmployee(int index) {
     setState(() {
       _selectedEmployeeIndex =
@@ -88,6 +163,7 @@ class _ManageEmployeeAccessScreenState
     });
   }
 
+  // Update permission temporarily before saving
   void _updatePermission(String permission, bool value) {
     if (_selectedEmployeeIndex == null) return;
 
@@ -97,15 +173,70 @@ class _ManageEmployeeAccessScreenState
     });
   }
 
-  void _savePermissions() {
-    if (_selectedEmployeeIndex == null) return;
+  // Save permissions in SQLite
+  Future<void> _savePermissions() async {
+    if (_selectedEmployeeIndex == null || _isSaving) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Employee permissions saved successfully!'),
-        backgroundColor: AppColors.success,
-      ),
-    );
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final db = await DatabaseHelper.instance.database;
+
+      final employee = _employees[_selectedEmployeeIndex!];
+      final staffId = employee['id'] as int;
+
+      final permissions =
+          employee['permissions'] as Map<String, dynamic>;
+
+      await db.transaction((txn) async {
+        // Remove old permissions for this employee.
+        await txn.delete(
+          DatabaseTables.permissionsTable,
+          where: 'staffId = ?',
+          whereArgs: [staffId],
+        );
+
+        // Insert updated permissions.
+        for (final item in _permissionItems) {
+          final title = item['title'] as String;
+
+          await txn.insert(
+            DatabaseTables.permissionsTable,
+            {
+              'staffId': staffId,
+              'permission': title,
+              'isAllowed': permissions[title] == true ? 1 : 0,
+            },
+          );
+        }
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Employee permissions saved successfully!'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save permissions: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 
   @override
@@ -125,48 +256,58 @@ class _ManageEmployeeAccessScreenState
           color: AppColors.white,
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-
-            const SizedBox(height: 22),
-
-            const Text(
-              'Employee List',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+      body: _isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
               ),
-            ),
+            )
+          : _employees.isEmpty
+              ? const Center(
+                  child: Text('No employees found.'),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(),
 
-            const SizedBox(height: 5),
+                      const SizedBox(height: 22),
 
-            const Text(
-              'Select an employee to manage permissions.',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
-            ),
+                      const Text(
+                        'Employee List',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
 
-            const SizedBox(height: 15),
+                      const SizedBox(height: 5),
 
-            ...List.generate(
-              _employees.length,
-              (index) => _buildEmployeeCard(index),
-            ),
+                      const Text(
+                        'Select an employee to manage permissions.',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
 
-            if (_selectedEmployeeIndex != null) ...[
-              const SizedBox(height: 22),
-              _buildPermissionsSection(),
-            ],
-          ],
-        ),
-      ),
+                      const SizedBox(height: 15),
+
+                      ...List.generate(
+                        _employees.length,
+                        (index) => _buildEmployeeCard(index),
+                      ),
+
+                      if (_selectedEmployeeIndex != null) ...[
+                        const SizedBox(height: 22),
+                        _buildPermissionsSection(),
+                      ],
+                    ],
+                  ),
+                ),
     );
   }
 
@@ -304,6 +445,9 @@ class _ManageEmployeeAccessScreenState
   Widget _buildPermissionsSection() {
     final employee = _employees[_selectedEmployeeIndex!];
 
+    final permissions =
+        employee['permissions'] as Map<String, dynamic>;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -337,9 +481,8 @@ class _ManageEmployeeAccessScreenState
           const SizedBox(height: 16),
 
           ..._permissionItems.map((item) {
-            final String title = item['title'];
-            final bool isEnabled =
-                employee['permissions'][title] as bool;
+            final String title = item['title'] as String;
+            final bool isEnabled = permissions[title] as bool;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -355,7 +498,7 @@ class _ManageEmployeeAccessScreenState
               child: Row(
                 children: [
                   Icon(
-                    item['icon'],
+                    item['icon'] as IconData,
                     color: AppColors.primary,
                     size: 24,
                   ),
@@ -376,7 +519,7 @@ class _ManageEmployeeAccessScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          item['subtitle'],
+                          item['subtitle'] as String,
                           style: const TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 11,
@@ -389,9 +532,11 @@ class _ManageEmployeeAccessScreenState
                   Switch(
                     value: isEnabled,
                     activeThumbColor: AppColors.primary,
-                    onChanged: (value) {
-                      _updatePermission(title, value);
-                    },
+                    onChanged: _isSaving
+                        ? null
+                        : (value) {
+                            _updatePermission(title, value);
+                          },
                   ),
                 ],
               ),
@@ -404,11 +549,20 @@ class _ManageEmployeeAccessScreenState
             width: double.infinity,
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: _savePermissions,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text(
-                'Save Permissions',
-                style: TextStyle(
+              onPressed: _isSaving ? null : _savePermissions,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.white,
+                      ),
+                    )
+                  : const Icon(Icons.save_outlined),
+              label: Text(
+                _isSaving ? 'Saving...' : 'Save Permissions',
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                 ),
               ),

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import '../services/stock_service.dart';
 
 class StockHistoryScreen extends StatefulWidget {
   const StockHistoryScreen({super.key});
@@ -13,50 +14,23 @@ class StockHistoryScreen extends StatefulWidget {
 class _StockHistoryScreenState extends State<StockHistoryScreen> {
   final TextEditingController _searchController = TextEditingController();
 
+  final StockServices _stockServices = StockServices();
+
   String selectedFilter = 'All';
 
-  final List<Map<String, dynamic>> historyEntries = [
-    {
-      'product': 'Apple Charger',
-      'type': 'Stock In',
-      'quantity': 25,
-      'reason': 'New stock added',
-      'date': '03 Dec 2026',
-      'time': '10:30 AM',
-    },
-    {
-      'product': 'HP Battery',
-      'type': 'Stock Out',
-      'quantity': 5,
-      'reason': 'Damaged',
-      'date': '03 Dec 2026',
-      'time': '09:45 AM',
-    },
-    {
-      'product': 'Amazon Washing Machine',
-      'type': 'Stock In',
-      'quantity': 20,
-      'reason': 'New stock added',
-      'date': '02 Dec 2026',
-      'time': '03:15 PM',
-    },
-    {
-      'product': 'HP 250 G6 Laptop',
-      'type': 'Stock Out',
-      'quantity': 2,
-      'reason': 'Issued to Staff',
-      'date': '02 Dec 2026',
-      'time': '11:20 AM',
-    },
-    {
-      'product': 'Apple Charger',
-      'type': 'Stock Out',
-      'quantity': 10,
-      'reason': 'Other',
-      'date': '01 Dec 2026',
-      'time': '01:10 PM',
-    },
-  ];
+  List<Map<String, dynamic>> historyEntries = [];
+
+  bool isLoading = true;
+  String? errorMessage;
+
+  int totalStockIn = 0;
+  int totalStockOut = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
 
   @override
   void dispose() {
@@ -64,60 +38,179 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     super.dispose();
   }
 
+  // Load actual stock history from database
+  Future<void> _loadHistory() async {
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      final stockInEntries =
+          await _stockServices.getStockInEntries();
+
+      final stockOutEntries =
+          await _stockServices.getStockOutEntries();
+
+      final List<Map<String, dynamic>> entries = [];
+
+      int stockInTotal = 0;
+      int stockOutTotal = 0;
+
+      for (final entry in stockInEntries) {
+        final quantity =
+            int.tryParse(entry['quantity'].toString()) ?? 0;
+
+        stockInTotal += quantity;
+
+        entries.add({
+          ...entry,
+          'type': 'Stock In',
+        });
+      }
+
+      for (final entry in stockOutEntries) {
+        final quantity =
+            int.tryParse(entry['quantity'].toString()) ?? 0;
+
+        stockOutTotal += quantity;
+
+        entries.add({
+          ...entry,
+          'type': 'Stock Out',
+        });
+      }
+
+      // Sort latest transactions first
+      entries.sort((a, b) {
+        final dateA = DateTime.tryParse(
+              a['date']?.toString() ?? '',
+            ) ??
+            DateTime(2000);
+
+        final dateB = DateTime.tryParse(
+              b['date']?.toString() ?? '',
+            ) ??
+            DateTime(2000);
+
+        return dateB.compareTo(dateA);
+      });
+
+      if (!mounted) return;
+
+      setState(() {
+        historyEntries = entries;
+        totalStockIn = stockInTotal;
+        totalStockOut = stockOutTotal;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = 'Unable to load stock history.';
+      });
+    }
+  }
+
+  // Format saved transaction date
+  String _formatDate(dynamic value) {
+    if (value == null) return 'N/A';
+
+    final date = DateTime.tryParse(value.toString());
+
+    if (date == null) return 'N/A';
+
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+
+    return '${date.day.toString().padLeft(2, '0')} '
+        '${months[date.month - 1]} ${date.year}';
+  }
+
+  // Format saved transaction time
+  String _formatTime(dynamic value) {
+    if (value == null) return 'N/A';
+
+    final date = DateTime.tryParse(value.toString());
+
+    if (date == null) return 'N/A';
+
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour >= 12 ? 'PM' : 'AM';
+
+    return '$hour:$minute $period';
+  }
+
   List<Map<String, dynamic>> get filteredEntries {
     final query = _searchController.text.toLowerCase().trim();
 
     return historyEntries.where((entry) {
       final matchesFilter =
-          selectedFilter == 'All' || entry['type'] == selectedFilter;
+          selectedFilter == 'All' ||
+          entry['type'] == selectedFilter;
+
+      final product =
+          (entry['productName'] ?? '').toString().toLowerCase();
+
+      final reason =
+          (entry['reason'] ?? '').toString().toLowerCase();
 
       final matchesSearch =
-          entry['product'].toString().toLowerCase().contains(query) ||
-          entry['reason'].toString().toLowerCase().contains(query);
+          product.contains(query) || reason.contains(query);
 
       return matchesFilter && matchesSearch;
     }).toList();
   }
 
-  int get totalStockIn {
-    return historyEntries
-        .where((entry) => entry['type'] == 'Stock In')
-        .fold(0, (sum, entry) => sum + (entry['quantity'] as int));
-  }
-
-  int get totalStockOut {
-    return historyEntries
-        .where((entry) => entry['type'] == 'Stock Out')
-        .fold(0, (sum, entry) => sum + (entry['quantity'] as int));
-  }
-
   @override
-Widget build(BuildContext context) {
-  return Scaffold(
-    backgroundColor: AppColors.background,
-    appBar: AppBar(
-      backgroundColor: AppColors.primary,
-      foregroundColor: AppColors.white,
-      elevation: 0,
-      title: const Text(
-        'Stock History',
-        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
+        elevation: 0,
+        title: const Text(
+          'Stock History',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: _loadHistory,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh History',
+          ),
+        ],
       ),
-    ),
-    body: SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildSummary(),
-            _buildSearchBar(),
-            _buildFilters(),
-            _buildHistoryList(),
-          ],
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _loadHistory,
+          color: AppColors.primary,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              children: [
+                _buildSummary(),
+                _buildSearchBar(),
+                _buildFilters(),
+                _buildHistoryList(),
+              ],
+            ),
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildSummary() {
     return Padding(
@@ -213,7 +306,8 @@ Widget build(BuildContext context) {
               : null,
           filled: true,
           fillColor: AppColors.white,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          contentPadding:
+              const EdgeInsets.symmetric(vertical: 14),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: AppColors.border),
@@ -278,57 +372,98 @@ Widget build(BuildContext context) {
     );
   }
 
-Widget _buildHistoryList() {
-  final entries = filteredEntries;
+  Widget _buildHistoryList() {
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(40),
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+          ),
+        ),
+      );
+    }
 
-  if (entries.isEmpty) {
+    if (errorMessage != null) {
+      return Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 55,
+              color: AppColors.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _loadHistory,
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final entries = filteredEntries;
+
+    if (entries.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.history,
+              size: 60,
+              color: AppColors.textSecondary.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'No History Found',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'No stock records match your search.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.history,
-            size: 60,
-            color: AppColors.textSecondary.withOpacity(0.5),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'No History Found',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'No stock records match your search.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
-          ),
-        ],
+        children: entries.map(_historyCard).toList(),
       ),
     );
   }
 
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
-    child: Column(
-      children: entries.map((entry) {
-        return _historyCard(entry);
-      }).toList(),
-    ),
-  );
-}
-
   Widget _historyCard(Map<String, dynamic> entry) {
     final isStockIn = entry['type'] == 'Stock In';
+
     final Color typeColor =
         isStockIn ? AppColors.success : AppColors.accent;
+
+    final quantity =
+        int.tryParse(entry['quantity'].toString()) ?? 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 13),
@@ -339,7 +474,7 @@ Widget _buildHistoryList() {
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.035),
+            color: AppColors.primary.withValues(alpha: 0.035),
             blurRadius: 7,
             offset: const Offset(0, 3),
           ),
@@ -353,7 +488,7 @@ Widget _buildHistoryList() {
                 height: 43,
                 width: 43,
                 decoration: BoxDecoration(
-                  color: typeColor.withOpacity(0.10),
+                  color: typeColor.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -370,7 +505,8 @@ Widget _buildHistoryList() {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry['product'],
+                      entry['productName']?.toString() ??
+                          'Unknown Product',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -392,7 +528,7 @@ Widget _buildHistoryList() {
                 ),
               ),
               Text(
-                '${isStockIn ? '+' : '-'}${entry['quantity']} units',
+                '${isStockIn ? '+' : '-'}$quantity units',
                 style: TextStyle(
                   color: typeColor,
                   fontSize: 14,
@@ -403,7 +539,10 @@ Widget _buildHistoryList() {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: AppColors.border),
+            child: Divider(
+              height: 1,
+              color: AppColors.border,
+            ),
           ),
           Row(
             children: [
@@ -415,7 +554,9 @@ Widget _buildHistoryList() {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  entry['reason'],
+                  entry['reason']?.toString().isNotEmpty == true
+                      ? entry['reason'].toString()
+                      : 'No reason provided',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -429,7 +570,7 @@ Widget _buildHistoryList() {
               ),
               const SizedBox(width: 5),
               Text(
-                entry['date'],
+                _formatDate(entry['date']),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 11,
@@ -448,7 +589,7 @@ Widget _buildHistoryList() {
               ),
               const SizedBox(width: 5),
               Text(
-                entry['time'],
+                _formatTime(entry['date']),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 11,

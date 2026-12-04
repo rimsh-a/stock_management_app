@@ -1,6 +1,8 @@
 
 import 'package:flutter/material.dart';
+
 import '../../utils/app_colors.dart';
+import '../../services/stock_service.dart';
 
 class CurrentStockScreen extends StatefulWidget {
   const CurrentStockScreen({super.key});
@@ -12,39 +14,60 @@ class CurrentStockScreen extends StatefulWidget {
 class _CurrentStockScreenState extends State<CurrentStockScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> products = [
-    {
-      'name': 'Apple Charger',
-      'category': 'Accessories',
-      'quantity': 500,
-      'price': 50000.0,
-      'threshold': 20,
-    },
-    {
-      'name': 'Amazon Washing Machine',
-      'category': 'Gadgets',
-      'quantity': 166,
-      'price': 5000000.0,
-      'threshold': 10,
-    },
-    {
-      'name': 'HP Battery',
-      'category': 'Accessories',
-      'quantity': 0,
-      'price': 100000.0,
-      'threshold': 10,
-    },
-    {
-      'name': 'HP 250 G6 Laptop',
-      'category': 'Computer',
-      'quantity': 0,
-      'price': 500000.0,
-      'threshold': 5,
-    },
-  ];
+  final StockServices _stockServices = StockServices();
+
+  List<Map<String, dynamic>> products = [];
 
   String searchQuery = '';
   String selectedFilter = 'All';
+
+  bool isLoading = true;
+  String? errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  // Load actual products from database
+  Future<void> _loadProducts() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      final result = await _stockServices.getProducts();
+
+      if (!mounted) return;
+
+      setState(() {
+        products = result.where((product) {
+          return (product['isArchived'] ?? 0) == 0;
+        }).map((product) {
+          return {
+            'id': product['id'],
+            'name': product['name'] ?? '',
+            'category': product['category'] ?? '',
+            'quantity': (product['quantity'] as num?)?.toInt() ?? 0,
+            'price': (product['price'] as num?)?.toDouble() ?? 0.0,
+            'threshold':
+                (product['minimumStock'] as num?)?.toInt() ?? 0,
+          };
+        }).toList();
+
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = 'Unable to load stock report: $e';
+      });
+    }
+  }
 
   int get totalUnits => products.fold(
         0,
@@ -70,6 +93,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
 
     if (quantity == 0) return 'Out of Stock';
     if (quantity <= threshold) return 'Low Stock';
+
     return 'In Stock';
   }
 
@@ -123,74 +147,115 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeaderCard(),
-            const SizedBox(height: 22),
-
-            const Text(
-              'Stock Overview',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
               ),
-            ),
-            const SizedBox(height: 14),
+            )
+          : errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: AppColors.error,
+                          size: 45,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        ElevatedButton(
+                          onPressed: _loadProducts,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: _loadProducts,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildHeaderCard(),
+                        const SizedBox(height: 22),
 
-            _buildSummaryGrid(),
-            const SizedBox(height: 25),
+                        const Text(
+                          'Stock Overview',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
 
-            const Text(
-              'Product Inventory',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 14),
+                        _buildSummaryGrid(),
+                        const SizedBox(height: 25),
 
-            _buildSearchField(),
-            const SizedBox(height: 15),
+                        const Text(
+                          'Product Inventory',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
 
-            _buildFilters(),
-            const SizedBox(height: 18),
+                        _buildSearchField(),
+                        const SizedBox(height: 15),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Products List',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                        _buildFilters(),
+                        const SizedBox(height: 18),
+
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Products List',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '${filteredProducts.length} products',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 13),
+
+                        if (filteredProducts.isEmpty)
+                          _buildEmptyState()
+                        else
+                          ...filteredProducts.map(_buildProductCard),
+
+                        const SizedBox(height: 15),
+                      ],
+                    ),
                   ),
                 ),
-                Text(
-                  '${filteredProducts.length} products',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 13),
-
-            if (filteredProducts.isEmpty)
-              _buildEmptyState()
-            else
-              ...filteredProducts.map(_buildProductCard),
-
-            const SizedBox(height: 15),
-          ],
-        ),
-      ),
     );
   }
 

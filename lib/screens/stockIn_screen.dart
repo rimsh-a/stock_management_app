@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import '../services/stock_service.dart';
 
 class StockInScreen extends StatefulWidget {
   const StockInScreen({super.key});
@@ -13,30 +14,35 @@ class StockInScreen extends StatefulWidget {
 class _StockInScreenState extends State<StockInScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  final StockServices stockServices = StockServices();
+
   final TextEditingController quantityController = TextEditingController();
   final TextEditingController supplierController = TextEditingController();
   final TextEditingController notesController = TextEditingController();
 
-  String? selectedProduct;
+  List<Map<String, dynamic>> products = [];
+  List<Map<String, dynamic>> stockInEntries = [];
+
+  int? selectedProductId;
   DateTime selectedDate = DateTime.now();
 
-  final List<Map<String, dynamic>> products = [
-    {'name': 'Apple Charger', 'quantity': 500},
-    {'name': 'Amazon Washing Machine', 'quantity': 166},
-    {'name': 'HP Battery', 'quantity': 0},
-    {'name': 'HP 250 G6 Laptop', 'quantity': 0},
-  ];
+  bool isLoading = true;
+  bool isSaving = false;
 
-  final List<Map<String, dynamic>> stockInEntries = [];
+  Map<String, dynamic>? get selectedProduct {
+    if (selectedProductId == null) return null;
+
+    for (final product in products) {
+      if (product['id'] == selectedProductId) {
+        return product;
+      }
+    }
+
+    return null;
+  }
 
   int get currentQuantity {
-    if (selectedProduct == null) return 0;
-
-    final product = products.firstWhere(
-      (p) => p['name'] == selectedProduct,
-    );
-
-    return product['quantity'] as int;
+    return selectedProduct?['quantity'] as int? ?? 0;
   }
 
   int get incomingQuantity {
@@ -45,12 +51,53 @@ class _StockInScreenState extends State<StockInScreen> {
 
   int get newAvailableStock => currentQuantity + incomingQuantity;
 
+  int get totalEntries => stockInEntries.length;
+
+  int get totalUnits {
+    return stockInEntries.fold<int>(
+      0,
+      (sum, entry) => sum + (entry['quantity'] as int),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
   @override
   void dispose() {
     quantityController.dispose();
     supplierController.dispose();
     notesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final productData = await stockServices.getProducts();
+      final entryData = await stockServices.getStockInEntries();
+
+      if (!mounted) return;
+
+      setState(() {
+        products = productData
+            .where((product) => product['isArchived'] == 0)
+            .toList();
+
+        stockInEntries = entryData;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      _showMessage('Unable to load data: $e', isError: true);
+    }
   }
 
   Future<void> _selectDate() async {
@@ -68,40 +115,64 @@ class _StockInScreenState extends State<StockInScreen> {
     }
   }
 
-  void _saveStockIn() {
+  Future<void> _saveStockIn() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (selectedProductId == null) return;
 
     final quantity = int.parse(quantityController.text.trim());
 
-    final productIndex = products.indexWhere(
-      (p) => p['name'] == selectedProduct,
-    );
-
     setState(() {
-      products[productIndex]['quantity'] =
-          (products[productIndex]['quantity'] as int) + quantity;
+      isSaving = true;
+    });
 
-      stockInEntries.insert(0, {
-        'product': selectedProduct!,
-        'quantity': quantity,
-        'date': selectedDate,
-        'supplier': supplierController.text.trim().isEmpty
-            ? 'Not specified'
-            : supplierController.text.trim(),
-        'notes': notesController.text.trim(),
-      });
+    try {
+      await stockServices.addStockIn(
+        productId: selectedProductId!,
+        quantity: quantity,
+        date: selectedDate,
+        supplier: supplierController.text.trim(),
+        notes: notesController.text.trim(),
+      );
+
+      if (!mounted) return;
 
       quantityController.clear();
       supplierController.clear();
       notesController.clear();
-      selectedProduct = null;
-      selectedDate = DateTime.now();
-    });
 
+      setState(() {
+        selectedProductId = null;
+        selectedDate = DateTime.now();
+        isSaving = false;
+      });
+
+      await _loadData();
+
+      if (!mounted) return;
+
+      _showMessage(
+        'Stock In entry saved successfully!',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isSaving = false;
+      });
+
+      _showMessage(
+        'Unable to save Stock In: $e',
+        isError: true,
+      );
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Stock In entry saved successfully!'),
-        backgroundColor: AppColors.success,
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.error : AppColors.success,
       ),
     );
   }
@@ -122,21 +193,31 @@ class _StockInScreenState extends State<StockInScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 25),
-            _buildSummary(),
-            const SizedBox(height: 25),
-            _buildStockForm(),
-            const SizedBox(height: 30),
-            _buildRecentEntries(),
-          ],
-        ),
-      ),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 25),
+                    _buildSummary(),
+                    const SizedBox(height: 25),
+                    _buildStockForm(),
+                    const SizedBox(height: 30),
+                    _buildRecentEntries(),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 
@@ -189,12 +270,6 @@ class _StockInScreenState extends State<StockInScreen> {
   }
 
   Widget _buildSummary() {
-    final totalEntries = stockInEntries.length;
-    final totalUnits = stockInEntries.fold<int>(
-      0,
-      (sum, entry) => sum + (entry['quantity'] as int),
-    );
-
     return Row(
       children: [
         Expanded(
@@ -267,31 +342,33 @@ class _StockInScreenState extends State<StockInScreen> {
           const SizedBox(height: 18),
 
           _buildLabel('Select Product'),
-          DropdownButtonFormField<String>(
-            value: selectedProduct,
+          DropdownButtonFormField<int>(
+            value: selectedProductId,
             isExpanded: true,
             decoration: _inputDecoration(
               hint: 'Choose a product',
               icon: Icons.inventory_2_outlined,
             ),
             items: products.map((product) {
-              return DropdownMenuItem<String>(
-                value: product['name'] as String,
+              return DropdownMenuItem<int>(
+                value: product['id'] as int,
                 child: Text(product['name'] as String),
               );
             }).toList(),
             onChanged: (value) {
               setState(() {
-                selectedProduct = value;
+                selectedProductId = value;
               });
             },
             validator: (value) {
-              if (value == null) return 'Please select a product';
+              if (value == null) {
+                return 'Please select a product';
+              }
               return null;
             },
           ),
 
-          if (selectedProduct != null) ...[
+          if (selectedProductId != null) ...[
             const SizedBox(height: 12),
             _buildQuantityPreview(
               'Current Available Stock',
@@ -326,7 +403,7 @@ class _StockInScreenState extends State<StockInScreen> {
             },
           ),
 
-          if (selectedProduct != null && incomingQuantity > 0) ...[
+          if (selectedProductId != null && incomingQuantity > 0) ...[
             const SizedBox(height: 12),
             _buildQuantityPreview(
               'New Available Stock',
@@ -386,14 +463,23 @@ class _StockInScreenState extends State<StockInScreen> {
             width: double.infinity,
             height: 53,
             child: ElevatedButton.icon(
-              onPressed: _saveStockIn,
-              icon: const Icon(
-                Icons.save_outlined,
-                color: AppColors.white,
-              ),
-              label: const Text(
-                'Save Stock In',
-                style: TextStyle(
+              onPressed: isSaving ? null : _saveStockIn,
+              icon: isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.save_outlined,
+                      color: AppColors.white,
+                    ),
+              label: Text(
+                isSaving ? 'Saving...' : 'Save Stock In',
+                style: const TextStyle(
                   color: AppColors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -401,6 +487,7 @@ class _StockInScreenState extends State<StockInScreen> {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.secondary,
+                disabledBackgroundColor: AppColors.secondary,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -493,7 +580,17 @@ class _StockInScreenState extends State<StockInScreen> {
           )
         else
           ...stockInEntries.map((entry) {
-            final date = entry['date'] as DateTime;
+            final date = DateTime.parse(entry['date'] as String);
+            final reason = entry['reason'] as String? ?? '';
+
+            String supplier = 'Not specified';
+
+            if (reason.contains('Supplier: ')) {
+              supplier = reason
+                  .split(' | ')
+                  .firstWhere((part) => part.startsWith('Supplier: '))
+                  .replaceFirst('Supplier: ', '');
+            }
 
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -518,7 +615,7 @@ class _StockInScreenState extends State<StockInScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          entry['product'] as String,
+                          entry['productName'] as String,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             color: AppColors.textPrimary,
@@ -526,7 +623,7 @@ class _StockInScreenState extends State<StockInScreen> {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          'Supplier: ${entry['supplier']}',
+                          'Supplier: $supplier',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,

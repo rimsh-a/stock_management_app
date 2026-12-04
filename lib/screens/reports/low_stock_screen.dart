@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
+import '../../services/stock_service.dart';
 
 class LowStockScreen extends StatefulWidget {
   const LowStockScreen({super.key});
@@ -11,39 +13,72 @@ class LowStockScreen extends StatefulWidget {
 
 class _LowStockScreenState extends State<LowStockScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final StockServices _stockServices = StockServices();
 
-  final List<Map<String, dynamic>> _products = [
-    {
-      'name': 'USB Cable',
-      'category': 'Accessories',
-      'quantity': 8,
-      'minimum': 20,
-      'price': 500.0,
-    },
-    {
-      'name': 'Wireless Mouse',
-      'category': 'Gadgets',
-      'quantity': 5,
-      'minimum': 15,
-      'price': 1500.0,
-    },
-    {
-      'name': 'Keyboard',
-      'category': 'Computer',
-      'quantity': 3,
-      'minimum': 10,
-      'price': 2500.0,
-    },
-    {
-      'name': 'HDMI Cable',
-      'category': 'Accessories',
-      'quantity': 12,
-      'minimum': 25,
-      'price': 800.0,
-    },
-  ];
+  List<Map<String, dynamic>> _products = [];
 
   String searchQuery = '';
+  bool isLoading = true;
+  String? errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLowStockProducts();
+  }
+
+  // Load low stock products from database
+  Future<void> _loadLowStockProducts() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      final result = await _stockServices.getProducts();
+
+      if (!mounted) return;
+
+      final lowStockProducts = result.where((product) {
+        final quantity =
+            (product['quantity'] as num?)?.toInt() ?? 0;
+
+        final minimum =
+            (product['minimumStock'] as num?)?.toInt() ?? 0;
+
+        final isActive = (product['isArchived'] ?? 0) == 0;
+
+        return isActive &&
+            quantity > 0 &&
+            minimum > 0 &&
+            quantity <= minimum;
+      }).map((product) {
+        return {
+          'id': product['id'],
+          'name': product['name'] ?? '',
+          'category': product['category'] ?? '',
+          'quantity':
+              (product['quantity'] as num?)?.toInt() ?? 0,
+          'minimum':
+              (product['minimumStock'] as num?)?.toInt() ?? 0,
+          'price':
+              (product['price'] as num?)?.toDouble() ?? 0.0,
+        };
+      }).toList();
+
+      setState(() {
+        _products = lowStockProducts;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = 'Unable to load low stock report: $e';
+      });
+    }
+  }
 
   List<Map<String, dynamic>> get _filteredProducts {
     return _products.where((product) {
@@ -59,8 +94,9 @@ class _LowStockScreenState extends State<LowStockScreen> {
     return _products.fold<int>(
       0,
       (total, product) =>
-          total + (product['minimum'] as int) -
-              (product['quantity'] as int),
+          total +
+          (product['minimum'] as int) -
+          (product['quantity'] as int),
     );
   }
 
@@ -87,59 +123,111 @@ class _LowStockScreenState extends State<LowStockScreen> {
         backgroundColor: AppColors.primary,
         iconTheme: const IconThemeData(color: AppColors.white),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSummaryCard(),
-            const SizedBox(height: 22),
-
-            const Text(
-              'Low Stock Products',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
               ),
-            ),
-            const SizedBox(height: 12),
+            )
+          : errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: AppColors.error,
+                          size: 45,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        ElevatedButton(
+                          onPressed: _loadLowStockProducts,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: _loadLowStockProducts,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildSummaryCard(),
+                        const SizedBox(height: 22),
 
-            TextField(
-              controller: _searchController,
-              onChanged: (value) {
-                setState(() {
-                  searchQuery = value.toLowerCase().trim();
-                });
-              },
-              decoration: InputDecoration(
-                hintText: 'Search product or category...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: AppColors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: AppColors.border,
+                        const Text(
+                          'Low Stock Products',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        TextField(
+                          controller: _searchController,
+                          onChanged: (value) {
+                            setState(() {
+                              searchQuery =
+                                  value.toLowerCase().trim();
+                            });
+                          },
+                          decoration: InputDecoration(
+                            hintText: 'Search product or category...',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: searchQuery.isNotEmpty
+                                ? IconButton(
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        searchQuery = '';
+                                      });
+                                    },
+                                    icon: const Icon(Icons.close),
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: AppColors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        if (products.isEmpty)
+                          _buildEmptyState()
+                        else
+                          ...products.map(_buildProductCard),
+                      ],
+                    ),
                   ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: AppColors.border,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            if (products.isEmpty)
-              _buildEmptyState()
-            else
-              ...products.map(_buildProductCard),
-          ],
-        ),
-      ),
     );
   }
 

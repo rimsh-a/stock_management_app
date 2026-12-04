@@ -1,6 +1,7 @@
-
 import 'package:flutter/material.dart';
+
 import '../utils/app_colors.dart';
+import '../services/stock_service.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -12,56 +13,21 @@ class ProductsScreen extends StatefulWidget {
 class _ProductsScreenState extends State<ProductsScreen> {
   late final TextEditingController searchController;
 
+  final StockServices stockServices = StockServices();
+
   String selectedCategory = 'All';
   String selectedStatus = 'Active';
 
-  final List<String> categories = [
-    'All',
-    'Accessories',
-    'Gadgets',
-    'Computer',
-    'Electronics',
-  ];
+  final List<String> categories = ['All'];
+  final List<Map<String, dynamic>> products = [];
 
-  final List<Map<String, dynamic>> products = [
-    {
-      'name': 'Apple Charger',
-      'category': 'Accessories',
-      'quantity': 500,
-      'price': 50000.0,
-      'description': 'Apple charger accessory.',
-      'archived': false,
-    },
-    {
-      'name': 'Amazon Washing Machine',
-      'category': 'Gadgets',
-      'quantity': 166,
-      'price': 5000000.0,
-      'description': 'Washing machine inventory item.',
-      'archived': false,
-    },
-    {
-      'name': 'HP Battery',
-      'category': 'Accessories',
-      'quantity': 0,
-      'price': 100000.0,
-      'description': 'HP laptop battery.',
-      'archived': false,
-    },
-    {
-      'name': 'HP 250 G6 Laptop',
-      'category': 'Computer',
-      'quantity': 0,
-      'price': 500000.0,
-      'description': 'HP laptop.',
-      'archived': false,
-    },
-  ];
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
     searchController = TextEditingController();
+    _loadData();
   }
 
   @override
@@ -69,6 +35,123 @@ class _ProductsScreenState extends State<ProductsScreen> {
     searchController.dispose();
     super.dispose();
   }
+
+  // LOAD DATABASE DATA
+
+  Future<void> _loadData() async {
+    try {
+      await _initializeDefaultCategories();
+
+      var loadedProducts = await stockServices.getProducts();
+
+      if (loadedProducts.isEmpty) {
+        await _addDefaultProducts();
+        loadedProducts = await stockServices.getProducts();
+      }
+
+      final loadedCategories = await stockServices.getCategories();
+
+      if (!mounted) return;
+
+      setState(() {
+        products
+          ..clear()
+          ..addAll(
+            loadedProducts.map((product) {
+              return {
+                ...product,
+                'archived': product['isArchived'] == 1,
+              };
+            }),
+          );
+
+        categories
+          ..clear()
+          ..add('All')
+          ..addAll(loadedCategories);
+
+        if (!categories.contains(selectedCategory)) {
+          selectedCategory = 'All';
+        }
+
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Products loading error: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      _showMessage('Unable to load products.');
+    }
+  }
+
+  Future<void> _initializeDefaultCategories() async {
+    final existingCategories = await stockServices.getCategories();
+
+    if (existingCategories.isEmpty) {
+      const defaultCategories = [
+        'Accessories',
+        'Gadgets',
+        'Computer',
+        'Electronics',
+      ];
+
+      for (final category in defaultCategories) {
+        await stockServices.addCategory(category);
+      }
+    }
+  }
+
+  Future<void> _addDefaultProducts() async {
+    final defaultProducts = [
+      {
+        'name': 'Apple Charger',
+        'category': 'Accessories',
+        'quantity': 500,
+        'minimumStock': 5,
+        'price': 50000.0,
+        'description': 'Apple charger accessory.',
+        'archived': false,
+      },
+      {
+        'name': 'Amazon Washing Machine',
+        'category': 'Gadgets',
+        'quantity': 166,
+        'minimumStock': 5,
+        'price': 5000000.0,
+        'description': 'Washing machine inventory item.',
+        'archived': false,
+      },
+      {
+        'name': 'HP Battery',
+        'category': 'Accessories',
+        'quantity': 0,
+        'minimumStock': 5,
+        'price': 100000.0,
+        'description': 'HP laptop battery.',
+        'archived': false,
+      },
+      {
+        'name': 'HP 250 G6 Laptop',
+        'category': 'Computer',
+        'quantity': 0,
+        'minimumStock': 5,
+        'price': 500000.0,
+        'description': 'HP laptop.',
+        'archived': false,
+      },
+    ];
+
+    for (final product in defaultProducts) {
+      await stockServices.addProduct(product);
+    }
+  }
+
+  // FILTERED PRODUCTS
 
   List<Map<String, dynamic>> get filteredProducts {
     final query = searchController.text.toLowerCase();
@@ -136,7 +219,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
         ),
       ),
-      
     );
   }
 
@@ -423,51 +505,62 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   // PRODUCTS HEADER
 
- Widget _buildProductsHeader() {
-  return Row(
-    children: [
-      Expanded(
-        child: Text(
-          selectedStatus == 'Archived'
-              ? 'Archived Products'
-              : selectedStatus == 'Active'
-                  ? 'Active Products'
-                  : 'All Products',
+  Widget _buildProductsHeader() {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            selectedStatus == 'Archived'
+                ? 'Archived Products'
+                : selectedStatus == 'Active'
+                    ? 'Active Products'
+                    : 'All Products',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        Text(
+          '${filteredProducts.length} items',
           style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
             color: AppColors.primary,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
           ),
         ),
-      ),
-      Text(
-        '${filteredProducts.length} items',
-        style: const TextStyle(
-          color: AppColors.primary,
-          fontSize: 13,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      const SizedBox(width: 8),
-      IconButton(
-        onPressed: _addProduct,
-        tooltip: 'Add Product',
-        style: IconButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+        const SizedBox(width: 8),
+        IconButton(
+          onPressed: _addProduct,
+          tooltip: 'Add Product',
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
+          icon: const Icon(Icons.add, size: 22),
         ),
-        icon: const Icon(Icons.add, size: 22),
-      ),
-    ],
-  );
-}
+      ],
+    );
+  }
 
   // PRODUCTS LIST
 
   Widget _buildProductsList() {
+    if (isLoading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(35),
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+          ),
+        ),
+      );
+    }
+
     final items = filteredProducts;
 
     if (items.isEmpty) {
@@ -724,23 +817,33 @@ class _ProductsScreenState extends State<ProductsScreen> {
   // ADD PRODUCT
 
   Future<void> _addProduct() async {
+    final availableCategories =
+        categories.where((c) => c != 'All').toList();
+
+    if (availableCategories.isEmpty) {
+      _showMessage('Please add a category first.');
+      return;
+    }
+
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => ProductFormDialog(
-        categories: categories.where((c) => c != 'All').toList(),
+        categories: availableCategories,
       ),
     );
 
     if (result == null || !mounted) return;
 
-    setState(() {
-      products.add({
-        ...result,
-        'archived': false,
-      });
-    });
+    try {
+      await stockServices.addProduct(result);
+      await _loadData();
 
-    _showMessage('Product added successfully!');
+      if (!mounted) return;
+      _showMessage('Product added successfully!');
+    } catch (e) {
+      debugPrint('Add product error: $e');
+      _showMessage('Unable to add product.');
+    }
   }
 
   // EDIT PRODUCT
@@ -756,11 +859,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     if (result == null || !mounted) return;
 
-    setState(() {
-      product.addAll(result);
-    });
+    try {
+      await stockServices.updateProduct(
+        product['id'] as int,
+        result,
+      );
 
-    _showMessage('Product updated successfully!');
+      await _loadData();
+
+      if (!mounted) return;
+      _showMessage('Product updated successfully!');
+    } catch (e) {
+      debugPrint('Update product error: $e');
+      _showMessage('Unable to update product.');
+    }
   }
 
   // PRODUCT DETAILS
@@ -808,6 +920,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 _detailRow('Category', product['category'].toString()),
                 _detailRow('Price', 'Rs. ${product['price']}'),
                 _detailRow('Quantity', '${product['quantity']} pcs'),
+                _detailRow(
+                  'Minimum Stock Level',
+                  '${product['minimumStock'] ?? 0} pcs',
+                ),
                 _detailRow(
                   'Stock Status',
                   product['quantity'] > 0 ? 'In Stock' : 'Out of Stock',
@@ -885,22 +1001,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   // ARCHIVE PRODUCT
 
-  void _archiveProduct(Map<String, dynamic> product) {
-    setState(() {
-      product['archived'] = true;
-    });
+  Future<void> _archiveProduct(Map<String, dynamic> product) async {
+    try {
+      await stockServices.archiveProduct(product['id'] as int);
+      await _loadData();
 
-    _showMessage('Product archived successfully!');
+      if (!mounted) return;
+      _showMessage('Product archived successfully!');
+    } catch (e) {
+      debugPrint('Archive product error: $e');
+      _showMessage('Unable to archive product.');
+    }
   }
 
   // RESTORE PRODUCT
 
-  void _restoreProduct(Map<String, dynamic> product) {
-    setState(() {
-      product['archived'] = false;
-    });
+  Future<void> _restoreProduct(Map<String, dynamic> product) async {
+    try {
+      await stockServices.restoreProduct(product['id'] as int);
+      await _loadData();
 
-    _showMessage('Product restored successfully!');
+      if (!mounted) return;
+      _showMessage('Product restored successfully!');
+    } catch (e) {
+      debugPrint('Restore product error: $e');
+      _showMessage('Unable to restore product.');
+    }
   }
 
   // DELETE PRODUCT
@@ -943,22 +1069,31 @@ class _ProductsScreenState extends State<ProductsScreen> {
       },
     );
 
-    if (confirm == true && mounted) {
-      setState(() {
-        products.remove(product);
-      });
+    if (confirm != true || !mounted) return;
 
+    try {
+      await stockServices.deleteProduct(product['id'] as int);
+      await _loadData();
+
+      if (!mounted) return;
       _showMessage('Product deleted successfully!');
+    } catch (e) {
+      debugPrint('Delete product error: $e');
+      _showMessage('Unable to delete product.');
     }
   }
 
   // MANAGE CATEGORIES
 
   Future<void> _manageCategories() async {
+    final currentCategories = await stockServices.getCategories();
+
+    if (!mounted) return;
+
     final updatedCategories = await showDialog<List<String>>(
       context: context,
       builder: (_) => CategoryManagerDialog(
-        categories: categories.where((c) => c != 'All').toList(),
+        categories: currentCategories,
         usedCategories: products
             .map((p) => p['category'].toString())
             .toSet(),
@@ -967,17 +1102,37 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     if (updatedCategories == null || !mounted) return;
 
-    setState(() {
-      categories
-        ..clear()
-        ..add('All')
-        ..addAll(updatedCategories);
+    try {
+      for (final category in updatedCategories) {
+        if (!currentCategories.contains(category)) {
+          await stockServices.addCategory(category);
+        }
+      }
+
+      for (final category in currentCategories) {
+        if (!updatedCategories.contains(category)) {
+          await stockServices.deleteCategory(category);
+        }
+      }
+
+      await _loadData();
+
+      if (!mounted) return;
 
       if (!categories.contains(selectedCategory)) {
-        selectedCategory = 'All';
+        setState(() {
+          selectedCategory = 'All';
+        });
       }
-    });
+
+      _showMessage('Categories updated successfully!');
+    } catch (e) {
+      debugPrint('Category update error: $e');
+      _showMessage('Unable to update categories.');
+    }
   }
+
+  // SNACKBAR
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1011,6 +1166,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   late final TextEditingController nameController;
   late final TextEditingController priceController;
   late final TextEditingController quantityController;
+  late final TextEditingController minimumStockController;
   late final TextEditingController descriptionController;
 
   late String selectedCategory;
@@ -1035,6 +1191,10 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
       text: product?['quantity']?.toString() ?? '',
     );
 
+    minimumStockController = TextEditingController(
+      text: product?['minimumStock']?.toString() ?? '5',
+    );
+
     descriptionController = TextEditingController(
       text: product?['description']?.toString() ?? '',
     );
@@ -1051,6 +1211,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
     nameController.dispose();
     priceController.dispose();
     quantityController.dispose();
+    minimumStockController.dispose();
     descriptionController.dispose();
     super.dispose();
   }
@@ -1142,6 +1303,22 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                 ),
                 const SizedBox(height: 15),
                 _buildField(
+                  controller: minimumStockController,
+                  label: 'Minimum Stock Level',
+                  icon: Icons.warning_amber_outlined,
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    final minimumStock = int.tryParse(value ?? '');
+
+                    if (minimumStock == null || minimumStock < 0) {
+                      return 'Enter a valid minimum stock level';
+                    }
+
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 15),
+                _buildField(
                   controller: descriptionController,
                   label: 'Description (Optional)',
                   icon: Icons.description_outlined,
@@ -1214,6 +1391,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
       'category': selectedCategory,
       'price': double.parse(priceController.text.trim()),
       'quantity': int.parse(quantityController.text.trim()),
+      'minimumStock': int.parse(minimumStockController.text.trim()),
       'description': descriptionController.text.trim(),
     });
   }

@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
+import '../../services/stock_service.dart';
 
 class StockMovementScreen extends StatefulWidget {
   const StockMovementScreen({super.key});
@@ -14,67 +16,106 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
   final TextEditingController _searchController =
       TextEditingController();
 
+  final StockServices stockServices = StockServices();
+
   String _selectedFilter = 'All';
   String _searchQuery = '';
 
-  // Sample data. Later this will be connected to shared stock data.
-  final List<Map<String, dynamic>> _movements = [
-    {
-      'product': 'Apple Charger',
-      'type': 'Stock In',
-      'quantity': 25,
-      'reason': 'New stock received',
-      'date': '03 Dec 2026',
-      'time': '10:30 AM',
-    },
-    {
-      'product': 'HP Battery',
-      'type': 'Stock Out',
-      'quantity': 5,
-      'reason': 'Damaged',
-      'date': '03 Dec 2026',
-      'time': '11:15 AM',
-    },
-    {
-      'product': 'Amazon Washing Machine',
-      'type': 'Stock In',
-      'quantity': 20,
-      'reason': 'Stock replenishment',
-      'date': '02 Dec 2026',
-      'time': '02:00 PM',
-    },
-    {
-      'product': 'HP 250 G6 Laptop',
-      'type': 'Stock Out',
-      'quantity': 2,
-      'reason': 'Issued to Staff',
-      'date': '02 Dec 2026',
-      'time': '03:30 PM',
-    },
-    {
-      'product': 'Apple Charger',
-      'type': 'Stock Out',
-      'quantity': 10,
-      'reason': 'Other',
-      'date': '01 Dec 2026',
-      'time': '09:45 AM',
-    },
-    {
-      'product': 'Wireless Mouse',
-      'type': 'Stock In',
-      'quantity': 15,
-      'reason': 'New stock received',
-      'date': '01 Dec 2026',
-      'time': '12:20 PM',
-    },
-  ];
+  List<Map<String, dynamic>> _movements = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMovements();
+  }
+
+  // LOAD STOCK MOVEMENTS FROM DATABASE
+
+  Future<void> _loadMovements() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final stockInEntries =
+          await stockServices.getStockInEntries();
+
+      final stockOutEntries =
+          await stockServices.getStockOutEntries();
+
+      final List<Map<String, dynamic>> allMovements = [];
+
+      // Stock In records
+      for (final entry in stockInEntries) {
+        allMovements.add({
+          'id': entry['id'],
+          'product': entry['productName'] ?? 'Unknown Product',
+          'type': 'Stock In',
+          'quantity': entry['quantity'] ?? 0,
+          'reason': entry['reason']?.toString().isNotEmpty == true
+              ? entry['reason']
+              : 'No reason provided',
+          'date': entry['date'] ?? '',
+        });
+      }
+
+      // Stock Out records
+      for (final entry in stockOutEntries) {
+        allMovements.add({
+          'id': entry['id'],
+          'product': entry['productName'] ?? 'Unknown Product',
+          'type': 'Stock Out',
+          'quantity': entry['quantity'] ?? 0,
+          'reason': entry['reason']?.toString().isNotEmpty == true
+              ? entry['reason']
+              : 'No reason provided',
+          'date': entry['date'] ?? '',
+        });
+      }
+
+      // Sort newest movements first
+      allMovements.sort((a, b) {
+        final dateA = DateTime.tryParse(a['date'].toString());
+        final dateB = DateTime.tryParse(b['date'].toString());
+
+        if (dateA == null && dateB == null) return 0;
+        if (dateA == null) return 1;
+        if (dateB == null) return -1;
+
+        return dateB.compareTo(dateA);
+      });
+
+      if (!mounted) return;
+
+      setState(() {
+        _movements = allMovements;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Stock movement loading error: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Unable to load stock movements.';
+      });
+    }
+  }
+
+  // SUMMARY CALCULATIONS
 
   int get _totalStockIn {
     return _movements
         .where((item) => item['type'] == 'Stock In')
         .fold<int>(
           0,
-          (total, item) => total + (item['quantity'] as int),
+          (total, item) =>
+              total + (item['quantity'] as int),
         );
   }
 
@@ -83,29 +124,72 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         .where((item) => item['type'] == 'Stock Out')
         .fold<int>(
           0,
-          (total, item) => total + (item['quantity'] as int),
+          (total, item) =>
+              total + (item['quantity'] as int),
         );
   }
 
   int get _stockInEntries =>
-      _movements.where((item) => item['type'] == 'Stock In').length;
+      _movements
+          .where((item) => item['type'] == 'Stock In')
+          .length;
 
   int get _stockOutEntries =>
-      _movements.where((item) => item['type'] == 'Stock Out').length;
+      _movements
+          .where((item) => item['type'] == 'Stock Out')
+          .length;
+
+  // FILTERED MOVEMENTS
 
   List<Map<String, dynamic>> get _filteredMovements {
     return _movements.where((item) {
-      final product = item['product'].toString().toLowerCase();
-      final reason = item['reason'].toString().toLowerCase();
+      final product =
+          item['product'].toString().toLowerCase();
 
-      final matchesSearch = product.contains(_searchQuery) ||
+      final reason =
+          item['reason'].toString().toLowerCase();
+
+      final matchesSearch =
+          product.contains(_searchQuery) ||
           reason.contains(_searchQuery);
 
-      final matchesFilter = _selectedFilter == 'All' ||
+      final matchesFilter =
+          _selectedFilter == 'All' ||
           item['type'] == _selectedFilter;
 
       return matchesSearch && matchesFilter;
     }).toList();
+  }
+
+  // DATE FORMAT
+
+  String _formatDate(dynamic value) {
+    final date = DateTime.tryParse(value.toString());
+
+    if (date == null) return 'Unknown date';
+
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr',
+      'May', 'Jun', 'Jul', 'Aug',
+      'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+
+    return '${date.day.toString().padLeft(2, '0')} '
+        '${months[date.month - 1]} ${date.year}';
+  }
+
+  // TIME FORMAT
+
+  String _formatTime(dynamic value) {
+    final date = DateTime.tryParse(value.toString());
+
+    if (date == null) return '';
+
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour >= 12 ? 'PM' : 'AM';
+
+    return '$hour:$minute $period';
   }
 
   @override
@@ -129,45 +213,75 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
           ),
         ),
         backgroundColor: AppColors.primary,
-        iconTheme: const IconThemeData(color: AppColors.white),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSummary(),
-
-            const SizedBox(height: 24),
-
-            const Text(
-              'Movement History',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
+        iconTheme: const IconThemeData(
+          color: AppColors.white,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Report',
+            onPressed: _isLoading ? null : _loadMovements,
+            icon: const Icon(
+              Icons.refresh,
+              color: AppColors.white,
             ),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: _loadMovements,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSummary(),
 
-            const SizedBox(height: 12),
+              const SizedBox(height: 24),
 
-            _buildSearchField(),
+              const Text(
+                'Movement History',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-            _buildFilters(),
+              _buildSearchField(),
 
-            const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-            if (movements.isEmpty)
-              _buildEmptyState()
-            else
-              ...movements.map(_buildMovementCard),
-          ],
+              _buildFilters(),
+
+              const SizedBox(height: 18),
+
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(35),
+                    child: CircularProgressIndicator(
+                      color: AppColors.primary,
+                    ),
+                  ),
+                )
+              else if (_errorMessage != null)
+                _buildErrorState()
+              else if (movements.isEmpty)
+                _buildEmptyState()
+              else
+                ...movements.map(_buildMovementCard),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  // SUMMARY
 
   Widget _buildSummary() {
     return Column(
@@ -286,6 +400,8 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
     );
   }
 
+  // SEARCH
+
   Widget _buildSearchField() {
     return TextField(
       controller: _searchController,
@@ -301,15 +417,21 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         fillColor: AppColors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(
+            color: AppColors.border,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(
+            color: AppColors.border,
+          ),
         ),
       ),
     );
   }
+
+  // FILTERS
 
   Widget _buildFilters() {
     final filters = ['All', 'Stock In', 'Stock Out'];
@@ -340,8 +462,13 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
     );
   }
 
-  Widget _buildMovementCard(Map<String, dynamic> movement) {
+  // MOVEMENT CARD
+
+  Widget _buildMovementCard(
+    Map<String, dynamic> movement,
+  ) {
     final isStockIn = movement['type'] == 'Stock In';
+
     final Color movementColor =
         isStockIn ? AppColors.success : AppColors.accent;
 
@@ -364,7 +491,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
             children: [
               Expanded(
                 child: Text(
-                  movement['product'],
+                  movement['product'].toString(),
                   style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 15,
@@ -391,7 +518,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      movement['type'],
+                      movement['type'].toString(),
                       style: TextStyle(
                         color: movementColor,
                         fontSize: 11,
@@ -436,6 +563,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
           const SizedBox(height: 9),
 
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
                 Icons.info_outline,
@@ -466,7 +594,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
               ),
               const SizedBox(width: 7),
               Text(
-                movement['date'],
+                _formatDate(movement['date']),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 12,
@@ -474,7 +602,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
               ),
               const Spacer(),
               Text(
-                movement['time'],
+                _formatTime(movement['date']),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 12,
@@ -486,6 +614,8 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
       ),
     );
   }
+
+  // EMPTY STATE
 
   Widget _buildEmptyState() {
     return const Padding(
@@ -505,6 +635,43 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ERROR STATE
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 35),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.error_outline,
+              size: 45,
+              color: AppColors.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _loadMovements,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.white,
+              ),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try Again'),
             ),
           ],
         ),

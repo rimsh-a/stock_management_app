@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import '../services/stock_service.dart';
 
 class StockOutScreen extends StatefulWidget {
   const StockOutScreen({super.key});
@@ -12,22 +13,14 @@ class StockOutScreen extends StatefulWidget {
 
 class _StockOutScreenState extends State<StockOutScreen> {
   final _formKey = GlobalKey<FormState>();
+  final StockServices stockServices = StockServices();
 
   final TextEditingController quantityController = TextEditingController();
   final TextEditingController issuedToController = TextEditingController();
   final TextEditingController notesController = TextEditingController();
 
-  String? selectedProduct;
-  String? selectedReason;
-
-  DateTime selectedDate = DateTime.now();
-
-  final Map<String, int> products = {
-    'Apple Charger': 500,
-    'Amazon Washing Machine': 166,
-    'HP Battery': 0,
-    'HP 250 G6 Laptop': 0,
-  };
+  List<Map<String, dynamic>> products = [];
+  List<Map<String, dynamic>> stockOutEntries = [];
 
   final List<String> reasons = [
     'Issued to Staff',
@@ -37,11 +30,27 @@ class _StockOutScreenState extends State<StockOutScreen> {
     'Other',
   ];
 
-  final List<Map<String, dynamic>> stockOutEntries = [];
+  int? selectedProductId;
+  String? selectedReason;
+  DateTime selectedDate = DateTime.now();
+
+  bool isLoading = true;
+  bool isSaving = false;
+
+  Map<String, dynamic>? get selectedProduct {
+    if (selectedProductId == null) return null;
+
+    for (final product in products) {
+      if (product['id'] == selectedProductId) {
+        return product;
+      }
+    }
+
+    return null;
+  }
 
   int get availableStock {
-    if (selectedProduct == null) return 0;
-    return products[selectedProduct!] ?? 0;
+    return selectedProduct?['quantity'] as int? ?? 0;
   }
 
   int get outgoingQuantity {
@@ -52,12 +61,53 @@ class _StockOutScreenState extends State<StockOutScreen> {
     return availableStock - outgoingQuantity;
   }
 
+  int get totalEntries => stockOutEntries.length;
+
+  int get totalUnits {
+    return stockOutEntries.fold<int>(
+      0,
+      (sum, entry) => sum + (entry['quantity'] as int),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
   @override
   void dispose() {
     quantityController.dispose();
     issuedToController.dispose();
     notesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final productData = await stockServices.getProducts();
+      final entryData = await stockServices.getStockOutEntries();
+
+      if (!mounted) return;
+
+      setState(() {
+        products = productData
+            .where((product) => product['isArchived'] == 0)
+            .toList();
+
+        stockOutEntries = entryData;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      _showMessage('Unable to load data: $e', isError: true);
+    }
   }
 
   Future<void> _selectDate() async {
@@ -75,52 +125,83 @@ class _StockOutScreenState extends State<StockOutScreen> {
     }
   }
 
-  void _saveStockOut() {
+  Future<void> _saveStockOut() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final int quantity = int.parse(quantityController.text.trim());
-    final int currentStock = availableStock;
+    if (selectedProductId == null || selectedReason == null) return;
 
-    if (quantity > currentStock) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Stock Out quantity exceeds available stock!'),
-          backgroundColor: AppColors.error,
-        ),
+    final quantity = int.parse(quantityController.text.trim());
+
+    if (quantity > availableStock) {
+      _showMessage(
+        'Stock Out quantity exceeds available stock!',
+        isError: true,
       );
       return;
     }
 
     setState(() {
-      products[selectedProduct!] = currentStock - quantity;
+      isSaving = true;
+    });
 
-      stockOutEntries.insert(0, {
-        'product': selectedProduct!,
-        'quantity': quantity,
-        'reason': selectedReason!,
-        'date': selectedDate,
-        'issuedTo': issuedToController.text.trim().isEmpty
-            ? 'Not specified'
-            : issuedToController.text.trim(),
-        'notes': notesController.text.trim(),
-        'remaining': currentStock - quantity,
-      });
+    try {
+      await stockServices.addStockOut(
+        productId: selectedProductId!,
+        quantity: quantity,
+        date: selectedDate,
+        reason: selectedReason!,
+        issuedTo: issuedToController.text.trim(),
+        notes: notesController.text.trim(),
+      );
+
+      if (!mounted) return;
 
       quantityController.clear();
       issuedToController.clear();
       notesController.clear();
 
-      selectedProduct = null;
-      selectedReason = null;
-      selectedDate = DateTime.now();
-    });
+      setState(() {
+        selectedProductId = null;
+        selectedReason = null;
+        selectedDate = DateTime.now();
+        isSaving = false;
+      });
 
+      await _loadData();
+
+      if (!mounted) return;
+
+      _showMessage('Stock Out entry saved successfully!');
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isSaving = false;
+      });
+
+      _showMessage('Unable to save Stock Out: $e', isError: true);
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Stock Out entry saved successfully!'),
-        backgroundColor: AppColors.success,
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.error : AppColors.success,
       ),
     );
+  }
+
+  String _getDetail(String reason, String label) {
+    final parts = reason.split(' | ');
+
+    for (final part in parts) {
+      if (part.startsWith('$label: ')) {
+        return part.replaceFirst('$label: ', '');
+      }
+    }
+
+    return 'Not specified';
   }
 
   @override
@@ -139,21 +220,31 @@ class _StockOutScreenState extends State<StockOutScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 25),
-            _buildSummary(),
-            const SizedBox(height: 25),
-            _buildStockOutForm(),
-            const SizedBox(height: 30),
-            _buildRecentEntries(),
-          ],
-        ),
-      ),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 25),
+                    _buildSummary(),
+                    const SizedBox(height: 25),
+                    _buildStockOutForm(),
+                    const SizedBox(height: 30),
+                    _buildRecentEntries(),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 
@@ -206,13 +297,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
   }
 
   Widget _buildSummary() {
-    final totalEntries = stockOutEntries.length;
-
-    final totalUnits = stockOutEntries.fold<int>(
-      0,
-      (sum, entry) => sum + (entry['quantity'] as int),
-    );
-
     return Row(
       children: [
         Expanded(
@@ -285,26 +369,28 @@ class _StockOutScreenState extends State<StockOutScreen> {
           const SizedBox(height: 18),
 
           _buildLabel('Select Product'),
-          DropdownButtonFormField<String>(
-            value: selectedProduct,
+          DropdownButtonFormField<int>(
+            value: selectedProductId,
             isExpanded: true,
             decoration: _inputDecoration(
               hint: 'Choose a product',
               icon: Icons.inventory_2_outlined,
             ),
-            items: products.keys.map((product) {
-              return DropdownMenuItem<String>(
-                value: product,
-                child: Text(product),
+            items: products.map((product) {
+              return DropdownMenuItem<int>(
+                value: product['id'] as int,
+                child: Text(product['name'] as String),
               );
             }).toList(),
             onChanged: (value) {
               setState(() {
-                selectedProduct = value;
+                selectedProductId = value;
               });
             },
             validator: (value) {
-              if (value == null) return 'Please select a product';
+              if (value == null) {
+                return 'Please select a product';
+              }
               return null;
             },
           ),
@@ -339,7 +425,8 @@ class _StockOutScreenState extends State<StockOutScreen> {
                 return 'Enter a valid quantity greater than 0';
               }
 
-              if (selectedProduct != null && quantity > availableStock) {
+              if (selectedProductId != null &&
+                  quantity > availableStock) {
                 return 'Quantity cannot exceed available stock ($availableStock)';
               }
 
@@ -347,7 +434,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
             },
           ),
 
-          if (selectedProduct != null && outgoingQuantity > 0) ...[
+          if (selectedProductId != null && outgoingQuantity > 0) ...[
             const SizedBox(height: 12),
             _buildQuantityPreview(
               'Remaining Stock',
@@ -378,7 +465,9 @@ class _StockOutScreenState extends State<StockOutScreen> {
               });
             },
             validator: (value) {
-              if (value == null) return 'Please select a reason';
+              if (value == null) {
+                return 'Please select a reason';
+              }
               return null;
             },
           ),
@@ -434,14 +523,23 @@ class _StockOutScreenState extends State<StockOutScreen> {
             width: double.infinity,
             height: 53,
             child: ElevatedButton.icon(
-              onPressed: _saveStockOut,
-              icon: const Icon(
-                Icons.save_outlined,
-                color: AppColors.white,
-              ),
-              label: const Text(
-                'Save Stock Out',
-                style: TextStyle(
+              onPressed: isSaving ? null : _saveStockOut,
+              icon: isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.save_outlined,
+                      color: AppColors.white,
+                    ),
+              label: Text(
+                isSaving ? 'Saving...' : 'Save Stock Out',
+                style: const TextStyle(
                   color: AppColors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -449,6 +547,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.secondary,
+                disabledBackgroundColor: AppColors.secondary,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -546,7 +645,11 @@ class _StockOutScreenState extends State<StockOutScreen> {
           )
         else
           ...stockOutEntries.map((entry) {
-            final date = entry['date'] as DateTime;
+            final date = DateTime.parse(entry['date'] as String);
+            final reason = entry['reason'] as String? ?? '';
+
+            final reasonText = _getDetail(reason, 'Reason');
+            final issuedTo = _getDetail(reason, 'Issued to');
 
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -571,7 +674,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          entry['product'] as String,
+                          entry['productName'] as String,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             color: AppColors.textPrimary,
@@ -579,14 +682,14 @@ class _StockOutScreenState extends State<StockOutScreen> {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          'Reason: ${entry['reason']}',
+                          'Reason: $reasonText',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
                         ),
                         Text(
-                          'Issued to: ${entry['issuedTo']}',
+                          'Issued to: $issuedTo',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
