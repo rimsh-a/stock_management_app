@@ -150,7 +150,7 @@ class _StoreInformationScreenState
           storeData,
         );
 
-        _storeId = id as int;
+        _storeId = id;
       }
 
       if (!mounted) return;
