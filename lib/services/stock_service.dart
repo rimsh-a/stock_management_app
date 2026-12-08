@@ -1,3 +1,4 @@
+
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
@@ -21,46 +22,48 @@ class StockServices {
 
   // ADD PRODUCT
 
-  Future<int> addProduct(Map<String, dynamic> product) async {
-    final db = await _db;
+ Future<int> addProduct(Map<String, dynamic> product) async {
+  final db = await _db;
 
-    return await db.insert(
-      DatabaseTables.productsTable,
-      {
-        'name': product['name'],
-        'category': product['category'],
-        'price': product['price'],
-        'quantity': product['quantity'] ?? 0,
-        'minimumStock': product['minimumStock'] ?? 0,
-        'description': product['description'] ?? '',
-        'isArchived': product['archived'] == true ? 1 : 0,
-      },
-    );
-  }
+  return await db.insert(
+    DatabaseTables.productsTable,
+    {
+      'name': product['name'],
+      'category': product['category'],
+      'price': product['price'],
 
+      // New product always starts with zero stock.
+      'quantity': 0,
+
+      'minimumStock': product['minimumStock'] ?? 0,
+      'description': product['description'] ?? '',
+      'isArchived': product['archived'] == true ? 1 : 0,
+    },
+  );
+}
   // UPDATE PRODUCT
 
-  Future<int> updateProduct(
-    int id,
-    Map<String, dynamic> product,
-  ) async {
-    final db = await _db;
+ Future<int> updateProduct(
+  int id,
+  Map<String, dynamic> product,
+) async {
+  final db = await _db;
 
-    return await db.update(
-      DatabaseTables.productsTable,
-      {
-        'name': product['name'],
-        'category': product['category'],
-        'price': product['price'],
-        'quantity': product['quantity'],
-        'minimumStock': product['minimumStock'] ?? 0,
-        'description': product['description'] ?? '',
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
+  return await db.update(
+    DatabaseTables.productsTable,
+    {
+      'name': product['name'],
+      'category': product['category'],
+      'price': product['price'],
 
+      // Quantity is not changed while editing product.
+      'minimumStock': product['minimumStock'] ?? 0,
+      'description': product['description'] ?? '',
+    },
+    where: 'id = ?',
+    whereArgs: [id],
+  );
+}
   // ARCHIVE PRODUCT
 
   Future<int> archiveProduct(int id) async {
@@ -230,7 +233,6 @@ class StockServices {
     required int productId,
     required int quantity,
     required DateTime date,
-    required String reason,
     String? issuedTo,
     String? notes,
   }) async {
@@ -263,8 +265,10 @@ class StockServices {
         whereArgs: [productId],
       );
 
+      // Save only Issued To and Notes.
+      // Reason selection has been removed.
+
       final details = [
-        'Reason: $reason',
         if (issuedTo != null && issuedTo.isNotEmpty)
           'Issued to: $issuedTo',
         if (notes != null && notes.isNotEmpty)

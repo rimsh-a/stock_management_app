@@ -192,27 +192,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.primary,
         elevation: 0,
         title: const Text(
           'My Profile',
           style: TextStyle(
-            color: AppColors.textPrimary,
+            color: AppColors.background,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
         ),
         centerTitle: false,
-        actions: [
-          IconButton(
-            onPressed: _loadProfileData,
-            icon: const Icon(
-              Icons.refresh,
-              color: AppColors.primary,
-            ),
-            tooltip: 'Refresh Profile',
-          ),
-        ],
+        
       ),
       body: RefreshIndicator(
         onRefresh: _loadProfileData,

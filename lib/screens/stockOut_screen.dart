@@ -22,16 +22,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> stockOutEntries = [];
 
-  final List<String> reasons = [
-    'Issued to Staff',
-    'Damaged',
-    'Lost',
-    'Expired',
-    'Other',
-  ];
-
   int? selectedProductId;
-  String? selectedReason;
   DateTime selectedDate = DateTime.now();
 
   bool isLoading = true;
@@ -128,7 +119,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
   Future<void> _saveStockOut() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (selectedProductId == null || selectedReason == null) return;
+    if (selectedProductId == null) return;
 
     final quantity = int.parse(quantityController.text.trim());
 
@@ -149,7 +140,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
         productId: selectedProductId!,
         quantity: quantity,
         date: selectedDate,
-        reason: selectedReason!,
         issuedTo: issuedToController.text.trim(),
         notes: notesController.text.trim(),
       );
@@ -162,7 +152,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
 
       setState(() {
         selectedProductId = null;
-        selectedReason = null;
         selectedDate = DateTime.now();
         isSaving = false;
       });
@@ -190,18 +179,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
         backgroundColor: isError ? AppColors.error : AppColors.success,
       ),
     );
-  }
-
-  String _getDetail(String reason, String label) {
-    final parts = reason.split(' | ');
-
-    for (final part in parts) {
-      if (part.startsWith('$label: ')) {
-        return part.replaceFirst('$label: ', '');
-      }
-    }
-
-    return 'Not specified';
   }
 
   @override
@@ -445,35 +422,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
 
           const SizedBox(height: 20),
 
-          _buildLabel('Reason for Stock Out'),
-          DropdownButtonFormField<String>(
-            value: selectedReason,
-            isExpanded: true,
-            decoration: _inputDecoration(
-              hint: 'Select reason',
-              icon: Icons.info_outline,
-            ),
-            items: reasons.map((reason) {
-              return DropdownMenuItem<String>(
-                value: reason,
-                child: Text(reason),
-              );
-            }).toList(),
-            onChanged: (value) {
-              setState(() {
-                selectedReason = value;
-              });
-            },
-            validator: (value) {
-              if (value == null) {
-                return 'Please select a reason';
-              }
-              return null;
-            },
-          ),
-
-          const SizedBox(height: 20),
-
           _buildLabel('Stock Out Date'),
           InkWell(
             onTap: _selectDate,
@@ -646,10 +594,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
         else
           ...stockOutEntries.map((entry) {
             final date = DateTime.parse(entry['date'] as String);
-            final reason = entry['reason'] as String? ?? '';
-
-            final reasonText = _getDetail(reason, 'Reason');
-            final issuedTo = _getDetail(reason, 'Issued to');
+            final issuedTo = (entry['issuedTo'] ?? 'Not specified').toString();
 
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -681,13 +626,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
                           ),
                         ),
                         const SizedBox(height: 5),
-                        Text(
-                          'Reason: $reasonText',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
                         Text(
                           'Issued to: $issuedTo',
                           style: const TextStyle(

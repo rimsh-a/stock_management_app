@@ -184,13 +184,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
             fontSize: 18,
           ),
         ),
-        actions: [
-          IconButton(
-            onPressed: _loadHistory,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh History',
-          ),
-        ],
+       
       ),
       body: SafeArea(
         child: RefreshIndicator(

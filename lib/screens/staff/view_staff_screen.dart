@@ -435,13 +435,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        actions: [
-          IconButton(
-            onPressed: _loadStaff,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh Staff',
-          ),
-        ],
+       
       ),
       body: RefreshIndicator(
         color: AppColors.primary,

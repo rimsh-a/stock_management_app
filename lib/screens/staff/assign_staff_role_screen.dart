@@ -184,13 +184,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
         backgroundColor: AppColors.primary,
         iconTheme: const IconThemeData(color: AppColors.white),
         elevation: 0,
-        actions: [
-          IconButton(
-            onPressed: _loadStaff,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-          ),
-        ],
+        
       ),
       body: SafeArea(
         child: Column(

@@ -106,50 +106,50 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
-  Future<void> _addDefaultProducts() async {
-    final defaultProducts = [
-      {
-        'name': 'Apple Charger',
-        'category': 'Accessories',
-        'quantity': 500,
-        'minimumStock': 5,
-        'price': 50000.0,
-        'description': 'Apple charger accessory.',
-        'archived': false,
-      },
-      {
-        'name': 'Amazon Washing Machine',
-        'category': 'Gadgets',
-        'quantity': 166,
-        'minimumStock': 5,
-        'price': 5000000.0,
-        'description': 'Washing machine inventory item.',
-        'archived': false,
-      },
-      {
-        'name': 'HP Battery',
-        'category': 'Accessories',
-        'quantity': 0,
-        'minimumStock': 5,
-        'price': 100000.0,
-        'description': 'HP laptop battery.',
-        'archived': false,
-      },
-      {
-        'name': 'HP 250 G6 Laptop',
-        'category': 'Computer',
-        'quantity': 0,
-        'minimumStock': 5,
-        'price': 500000.0,
-        'description': 'HP laptop.',
-        'archived': false,
-      },
-    ];
+ Future<void> _addDefaultProducts() async {
+  final defaultProducts = [
+    {
+      'name': 'Apple Charger',
+      'category': 'Accessories',
+      'quantity': 0,
+      'minimumStock': 5,
+      'price': 50000.0,
+      'description': 'Apple charger accessory.',
+      'archived': false,
+    },
+    {
+      'name': 'Amazon Washing Machine',
+      'category': 'Gadgets',
+      'quantity': 0,
+      'minimumStock': 5,
+      'price': 5000000.0,
+      'description': 'Washing machine inventory item.',
+      'archived': false,
+    },
+    {
+      'name': 'HP Battery',
+      'category': 'Accessories',
+      'quantity': 0,
+      'minimumStock': 5,
+      'price': 100000.0,
+      'description': 'HP laptop battery.',
+      'archived': false,
+    },
+    {
+      'name': 'HP 250 G6 Laptop',
+      'category': 'Computer',
+      'quantity': 0,
+      'minimumStock': 5,
+      'price': 500000.0,
+      'description': 'HP laptop.',
+      'archived': false,
+    },
+  ];
 
-    for (final product in defaultProducts) {
-      await stockServices.addProduct(product);
-    }
+  for (final product in defaultProducts) {
+    await stockServices.addProduct(product);
   }
+}
 
   // FILTERED PRODUCTS
 
@@ -260,19 +260,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ],
           ),
         ),
-        Container(
-          height: 52,
-          width: 52,
-          decoration: BoxDecoration(
-            color: AppColors.warmSand,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(
-            Icons.inventory_2_outlined,
-            color: AppColors.primary,
-            size: 27,
-          ),
-        ),
+       
       ],
     );
   }
@@ -1165,7 +1153,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
 
   late final TextEditingController nameController;
   late final TextEditingController priceController;
-  late final TextEditingController quantityController;
+  
   late final TextEditingController minimumStockController;
   late final TextEditingController descriptionController;
 
@@ -1187,9 +1175,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
       text: product?['price']?.toString() ?? '',
     );
 
-    quantityController = TextEditingController(
-      text: product?['quantity']?.toString() ?? '',
-    );
+   
 
     minimumStockController = TextEditingController(
       text: product?['minimumStock']?.toString() ?? '5',
@@ -1210,7 +1196,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   void dispose() {
     nameController.dispose();
     priceController.dispose();
-    quantityController.dispose();
+    
     minimumStockController.dispose();
     descriptionController.dispose();
     super.dispose();
@@ -1288,20 +1274,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                   },
                 ),
                 const SizedBox(height: 15),
-                _buildField(
-                  controller: quantityController,
-                  label: 'Quantity',
-                  icon: Icons.numbers,
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    final quantity = int.tryParse(value ?? '');
-                    if (quantity == null || quantity < 0) {
-                      return 'Enter a valid quantity';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 15),
+               
                 _buildField(
                   controller: minimumStockController,
                   label: 'Minimum Stock Level',
@@ -1383,18 +1356,17 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
     );
   }
 
-  void _saveProduct() {
-    if (!_formKey.currentState!.validate()) return;
+ void _saveProduct() {
+  if (!_formKey.currentState!.validate()) return;
 
-    Navigator.pop(context, {
-      'name': nameController.text.trim(),
-      'category': selectedCategory,
-      'price': double.parse(priceController.text.trim()),
-      'quantity': int.parse(quantityController.text.trim()),
-      'minimumStock': int.parse(minimumStockController.text.trim()),
-      'description': descriptionController.text.trim(),
-    });
-  }
+  Navigator.pop(context, {
+    'name': nameController.text.trim(),
+    'category': selectedCategory,
+    'price': double.parse(priceController.text.trim()),
+    'minimumStock': int.parse(minimumStockController.text.trim()),
+    'description': descriptionController.text.trim(),
+  });
+}
 }
 
 // CATEGORY MANAGER DIALOG

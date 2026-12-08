@@ -216,16 +216,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         iconTheme: const IconThemeData(
           color: AppColors.white,
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh Report',
-            onPressed: _isLoading ? null : _loadMovements,
-            icon: const Icon(
-              Icons.refresh,
-              color: AppColors.white,
-            ),
-          ),
-        ],
+        
       ),
       body: RefreshIndicator(
         color: AppColors.primary,

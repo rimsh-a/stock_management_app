@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../utils/app_colors.dart';
 import '../../database/database_helper.dart';
 import '../../database/database_tables.dart';
+import '../profile_screen.dart';
 
 class StoreInformationScreen extends StatefulWidget {
   const StoreInformationScreen({super.key});
@@ -155,8 +156,12 @@ class _StoreInformationScreenState
 
       if (!mounted) return;
 
-      _showMessage(
-        'Store information saved successfully!',
+      // Navigate to My Profile after successful saving
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ProfileScreen(),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -259,9 +264,10 @@ class _StoreInformationScreenState
                     _buildTextField(
                       controller: _phoneController,
                       label: 'Phone Number',
-                      hint: 'Enter phone number',
+                      hint: '03XXXXXXXXX',
                       icon: Icons.phone_outlined,
                       keyboardType: TextInputType.phone,
+                      isPhone: true,
                     ),
 
                     _buildTextField(
@@ -403,6 +409,7 @@ class _StoreInformationScreenState
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
     bool isEmail = false,
+    bool isPhone = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
@@ -427,10 +434,31 @@ class _StoreInformationScreenState
                 return 'Please enter $label';
               }
 
-              if (isEmail &&
-                  !RegExp(r'^[^@]+@[^@]+\.[^@]+$')
-                      .hasMatch(value.trim())) {
-                return 'Please enter a valid email address';
+              final input = value.trim();
+
+              // Email validation
+              if (isEmail) {
+                final emailPattern = RegExp(
+                  r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
+                );
+
+                if (!emailPattern.hasMatch(input)) {
+                  return 'Please enter a valid email address';
+                }
+              }
+
+              // Pakistan phone number validation
+              if (isPhone) {
+                final normalizedPhone =
+                    input.replaceAll(RegExp(r'[\s\-()]'), '');
+
+                final phonePattern = RegExp(
+                  r'^(03\d{9}|\+923\d{9}|00923\d{9})$',
+                );
+
+                if (!phonePattern.hasMatch(normalizedPhone)) {
+                  return 'Enter a valid Pakistani phone number';
+                }
               }
 
               return null;

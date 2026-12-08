@@ -595,13 +595,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        actions: [
-          IconButton(
-            onPressed: _loadStaff,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-          ),
-        ],
+        
       ),
       body: RefreshIndicator(
         color: AppColors.primary,

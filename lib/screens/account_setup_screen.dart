@@ -336,7 +336,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
             const SizedBox(height: 18),
             const Center(
               child: Text(
-                'Create Owner Account',
+                'Create Account',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 23,
