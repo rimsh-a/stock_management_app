@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
@@ -39,32 +38,30 @@ class _LowStockScreenState extends State<LowStockScreen> {
 
       if (!mounted) return;
 
-      final lowStockProducts = result.where((product) {
-        final quantity =
-            (product['quantity'] as num?)?.toInt() ?? 0;
+      final lowStockProducts = result
+          .where((product) {
+            final quantity = (product['shopQuantity'] as num?)?.toInt() ?? 0;
 
-        final minimum =
-            (product['minimumStock'] as num?)?.toInt() ?? 0;
+            final minimum = (product['minimumStock'] as num?)?.toInt() ?? 0;
 
-        final isActive = (product['isArchived'] ?? 0) == 0;
+            final isActive = (product['isArchived'] ?? 0) == 0;
 
-        return isActive &&
-            quantity > 0 &&
-            minimum > 0 &&
-            quantity <= minimum;
-      }).map((product) {
-        return {
-          'id': product['id'],
-          'name': product['name'] ?? '',
-          'category': product['category'] ?? '',
-          'quantity':
-              (product['quantity'] as num?)?.toInt() ?? 0,
-          'minimum':
-              (product['minimumStock'] as num?)?.toInt() ?? 0,
-          'price':
-              (product['price'] as num?)?.toDouble() ?? 0.0,
-        };
-      }).toList();
+            return isActive &&
+                quantity > 0 &&
+                minimum > 0 &&
+                quantity <= minimum;
+          })
+          .map((product) {
+            return {
+              'id': product['id'],
+              'name': product['name'] ?? '',
+              'category': product['category'] ?? '',
+              'quantity': (product['shopQuantity'] as num?)?.toInt() ?? 0,
+              'minimum': (product['minimumStock'] as num?)?.toInt() ?? 0,
+              'price': (product['price'] as num?)?.toDouble() ?? 0.0,
+            };
+          })
+          .toList();
 
       setState(() {
         _products = lowStockProducts;
@@ -85,8 +82,7 @@ class _LowStockScreenState extends State<LowStockScreen> {
       final name = product['name'].toString().toLowerCase();
       final category = product['category'].toString().toLowerCase();
 
-      return name.contains(searchQuery) ||
-          category.contains(searchQuery);
+      return name.contains(searchQuery) || category.contains(searchQuery);
     }).toList();
   }
 
@@ -94,9 +90,7 @@ class _LowStockScreenState extends State<LowStockScreen> {
     return _products.fold<int>(
       0,
       (total, product) =>
-          total +
-          (product['minimum'] as int) -
-          (product['quantity'] as int),
+          total + (product['minimum'] as int) - (product['quantity'] as int),
     );
   }
 
@@ -115,126 +109,114 @@ class _LowStockScreenState extends State<LowStockScreen> {
       appBar: AppBar(
         title: const Text(
           'Low Stock Report',
-          style: TextStyle(
-            color: AppColors.white,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: AppColors.primary,
         iconTheme: const IconThemeData(color: AppColors.white),
       ),
       body: isLoading
           ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
+              child: CircularProgressIndicator(color: AppColors.primary),
             )
           : errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: AppColors.error,
-                          size: 45,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          errorMessage!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-                        ElevatedButton(
-                          onPressed: _loadLowStockProducts,
-                          child: const Text('Retry'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: AppColors.error,
+                      size: 45,
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: _loadLowStockProducts,
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSummaryCard(),
-                        const SizedBox(height: 22),
-
-                        const Text(
-                          'Low Stock Products',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        TextField(
-                          controller: _searchController,
-                          onChanged: (value) {
-                            setState(() {
-                              searchQuery =
-                                  value.toLowerCase().trim();
-                            });
-                          },
-                          decoration: InputDecoration(
-                            hintText: 'Search product or category...',
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: searchQuery.isNotEmpty
-                                ? IconButton(
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      setState(() {
-                                        searchQuery = '';
-                                      });
-                                    },
-                                    icon: const Icon(Icons.close),
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: AppColors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppColors.border,
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppColors.border,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        if (products.isEmpty)
-                          _buildEmptyState()
-                        else
-                          ...products.map(_buildProductCard),
-                      ],
+                    const SizedBox(height: 12),
+                    Text(
+                      errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppColors.textSecondary),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: _loadLowStockProducts,
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
+              ),
+            )
+          : RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _loadLowStockProducts,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSummaryCard(),
+                    const SizedBox(height: 14),
+
+                    const Text(
+                      'Low Stock Products',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) {
+                        setState(() {
+                          searchQuery = value.toLowerCase().trim();
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search product or category...',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: searchQuery.isNotEmpty
+                            ? IconButton(
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {
+                                    searchQuery = '';
+                                  });
+                                },
+                                icon: const Icon(Icons.close),
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: AppColors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (products.isEmpty)
+                      _buildEmptyState()
+                    else
+                      ...products.map(_buildProductCard),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 
   Widget _buildSummaryCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(16),
@@ -250,10 +232,7 @@ class _LowStockScreenState extends State<LowStockScreen> {
           const SizedBox(height: 12),
           const Text(
             'Products Below Minimum Level',
-            style: TextStyle(
-              color: AppColors.white,
-              fontSize: 14,
-            ),
+            style: TextStyle(color: AppColors.white, fontSize: 14),
           ),
           const SizedBox(height: 6),
           Text(
@@ -283,8 +262,8 @@ class _LowStockScreenState extends State<LowStockScreen> {
     final int shortage = minimum - quantity;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(14),
@@ -336,24 +315,9 @@ class _LowStockScreenState extends State<LowStockScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(
-                child: _infoItem(
-                  'Available',
-                  '$quantity units',
-                ),
-              ),
-              Expanded(
-                child: _infoItem(
-                  'Minimum',
-                  '$minimum units',
-                ),
-              ),
-              Expanded(
-                child: _infoItem(
-                  'Shortage',
-                  '$shortage units',
-                ),
-              ),
+              Expanded(child: _infoItem('Available', '$quantity units')),
+              Expanded(child: _infoItem('Minimum', '$minimum units')),
+              Expanded(child: _infoItem('Shortage', '$shortage units')),
             ],
           ),
           const SizedBox(height: 12),
@@ -363,18 +327,13 @@ class _LowStockScreenState extends State<LowStockScreen> {
               value: (quantity / minimum).clamp(0.0, 1.0),
               minHeight: 7,
               backgroundColor: AppColors.warmSand,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                AppColors.accent,
-              ),
+              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Stock is below the minimum required level.',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
         ],
       ),
@@ -387,10 +346,7 @@ class _LowStockScreenState extends State<LowStockScreen> {
       children: [
         Text(
           title,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 11,
-          ),
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
         ),
         const SizedBox(height: 5),
         Text(
@@ -407,7 +363,7 @@ class _LowStockScreenState extends State<LowStockScreen> {
 
   Widget _buildEmptyState() {
     return const Padding(
-      padding: EdgeInsets.all(30),
+      padding: EdgeInsets.all(20),
       child: Center(
         child: Column(
           children: [

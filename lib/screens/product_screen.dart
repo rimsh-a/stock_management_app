@@ -36,18 +36,26 @@ class _ProductsScreenState extends State<ProductsScreen> {
     super.dispose();
   }
 
+  // GET GODOWN QUANTITY
+
+  int _getGodownQuantity(Map<String, dynamic> product) {
+    return (product['quantity'] as num?)?.toInt() ?? 0;
+  }
+
+  // GET SHOP QUANTITY
+
+  int _getShopQuantity(Map<String, dynamic> product) {
+    return (product['shopQuantity'] as num?)?.toInt() ?? 0;
+  }
+
   // LOAD DATABASE DATA
 
   Future<void> _loadData() async {
     try {
       await _initializeDefaultCategories();
 
-      var loadedProducts = await stockServices.getProducts();
-
-      if (loadedProducts.isEmpty) {
-        await _addDefaultProducts();
-        loadedProducts = await stockServices.getProducts();
-      }
+      // Load remaining products from database.
+      final loadedProducts = await stockServices.getProducts();
 
       final loadedCategories = await stockServices.getCategories();
 
@@ -61,6 +69,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               return {
                 ...product,
                 'archived': product['isArchived'] == 1,
+                'shopQuantity': product['shopQuantity'] ?? 0,
               };
             }),
           );
@@ -89,6 +98,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
+  // INITIALIZE DEFAULT CATEGORIES
+
   Future<void> _initializeDefaultCategories() async {
     final existingCategories = await stockServices.getCategories();
 
@@ -106,50 +117,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
- Future<void> _addDefaultProducts() async {
-  final defaultProducts = [
-    {
-      'name': 'Apple Charger',
-      'category': 'Accessories',
-      'quantity': 0,
-      'minimumStock': 5,
-      'price': 50000.0,
-      'description': 'Apple charger accessory.',
-      'archived': false,
-    },
-    {
-      'name': 'Amazon Washing Machine',
-      'category': 'Gadgets',
-      'quantity': 0,
-      'minimumStock': 5,
-      'price': 5000000.0,
-      'description': 'Washing machine inventory item.',
-      'archived': false,
-    },
-    {
-      'name': 'HP Battery',
-      'category': 'Accessories',
-      'quantity': 0,
-      'minimumStock': 5,
-      'price': 100000.0,
-      'description': 'HP laptop battery.',
-      'archived': false,
-    },
-    {
-      'name': 'HP 250 G6 Laptop',
-      'category': 'Computer',
-      'quantity': 0,
-      'minimumStock': 5,
-      'price': 500000.0,
-      'description': 'HP laptop.',
-      'archived': false,
-    },
-  ];
-
-  for (final product in defaultProducts) {
-    await stockServices.addProduct(product);
-  }
-}
+  // ADD DEFAULT PRODUCTS
 
   // FILTERED PRODUCTS
 
@@ -160,15 +128,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
       final name = product['name'].toString().toLowerCase();
       final category = product['category'].toString().toLowerCase();
 
-      final matchesSearch =
-          name.contains(query) || category.contains(query);
+      final matchesSearch = name.contains(query) || category.contains(query);
 
-      final matchesCategory = selectedCategory == 'All' ||
-          product['category'] == selectedCategory;
+      final matchesCategory =
+          selectedCategory == 'All' || product['category'] == selectedCategory;
 
       final isArchived = product['archived'] == true;
 
-      final matchesStatus = selectedStatus == 'All' ||
+      final matchesStatus =
+          selectedStatus == 'All' ||
           (selectedStatus == 'Active' && !isArchived) ||
           (selectedStatus == 'Archived' && isArchived);
 
@@ -176,92 +144,58 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }).toList();
   }
 
+  // SUMMARY COUNTS
+
   List<Map<String, dynamic>> get activeProducts =>
       products.where((p) => p['archived'] != true).toList();
 
   int get totalProducts => activeProducts.length;
 
+  // In Stock count is based on remaining Godown quantity.
   int get inStockCount =>
-      activeProducts.where((p) => p['quantity'] > 0).length;
+      activeProducts.where((p) => _getGodownQuantity(p) > 0).length;
 
   int get outOfStockCount =>
-      activeProducts.where((p) => p['quantity'] == 0).length;
+      activeProducts.where((p) => _getGodownQuantity(p) == 0).length;
 
-  int get archivedCount =>
-      products.where((p) => p['archived'] == true).length;
+  int get archivedCount => products.where((p) => p['archived'] == true).length;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
+        elevation: 0,
+        title: const Text(
+          'Products',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(),
-              const SizedBox(height: 24),
               _buildSummaryCards(),
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
               _buildSearchBar(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               _buildStatusFilters(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               _buildCategoryHeader(),
               const SizedBox(height: 12),
               _buildCategoryFilters(),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
               _buildProductsHeader(),
-              const SizedBox(height: 15),
+              const SizedBox(height: 10),
               _buildProductsList(),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  // HEADER
-
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'INVENTORY',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                  letterSpacing: 1.3,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Products',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Manage all your inventory items',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-       
-      ],
     );
   }
 
@@ -307,13 +241,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(17),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
+            color: AppColors.primary.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -323,7 +257,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: color, size: 22),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
             value,
             style: const TextStyle(
@@ -362,14 +296,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         onChanged: (_) => setState(() {}),
         decoration: const InputDecoration(
           hintText: 'Search products...',
-          hintStyle: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 14,
-          ),
-          prefixIcon: Icon(
-            Icons.search,
-            color: AppColors.textSecondary,
-          ),
+          hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(vertical: 17),
         ),
@@ -393,16 +321,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
           selectedColor: AppColors.warmSand,
           backgroundColor: AppColors.white,
           labelStyle: TextStyle(
-            color: selected
-                ? AppColors.primary
-                : AppColors.textSecondary,
+            color: selected ? AppColors.primary : AppColors.textSecondary,
             fontWeight: FontWeight.w600,
             fontSize: 12,
           ),
           side: BorderSide(
-            color: selected
-                ? AppColors.primary
-                : AppColors.border,
+            color: selected ? AppColors.primary : AppColors.border,
           ),
           onSelected: (_) {
             setState(() {
@@ -433,9 +357,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           onPressed: _manageCategories,
           icon: const Icon(Icons.settings_outlined, size: 17),
           label: const Text('Manage'),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.primary,
-          ),
+          style: TextButton.styleFrom(foregroundColor: AppColors.primary),
         ),
       ],
     );
@@ -459,27 +381,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
               });
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 17,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.primary
-                    : AppColors.white,
+                color: selected ? AppColors.primary : AppColors.white,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: selected
-                      ? AppColors.primary
-                      : AppColors.border,
+                  color: selected ? AppColors.primary : AppColors.border,
                 ),
               ),
               child: Text(
                 category,
                 style: TextStyle(
-                  color: selected
-                      ? AppColors.white
-                      : AppColors.textSecondary,
+                  color: selected ? AppColors.white : AppColors.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -501,8 +414,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             selectedStatus == 'Archived'
                 ? 'Archived Products'
                 : selectedStatus == 'Active'
-                    ? 'Active Products'
-                    : 'All Products',
+                ? 'Active Products'
+                : 'All Products',
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -542,9 +455,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(35),
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
     }
@@ -569,10 +480,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             SizedBox(height: 12),
             Text(
               'No products found',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 15,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
             ),
           ],
         ),
@@ -593,13 +501,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildProductCard(Map<String, dynamic> product) {
     final bool archived = product['archived'] == true;
-    final bool inStock = product['quantity'] > 0;
+
+    // Products screen displays remaining Godown stock.
+    final int godownQuantity = _getGodownQuantity(product);
+
+    final bool inStock = godownQuantity > 0;
 
     final Color statusColor = archived
         ? AppColors.textSecondary
         : inStock
-            ? AppColors.success
-            : AppColors.error;
+        ? AppColors.success
+        : AppColors.error;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -609,7 +521,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.04),
+            color: AppColors.primary.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -624,8 +536,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
               color: archived
                   ? AppColors.warmSand
                   : inStock
-                      ? AppColors.warmSand
-                      : AppColors.error.withOpacity(0.10),
+                  ? AppColors.warmSand
+                  : AppColors.error.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
@@ -634,8 +546,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
               color: archived
                   ? AppColors.textSecondary
                   : inStock
-                      ? AppColors.primary
-                      : AppColors.error,
+                  ? AppColors.primary
+                  : AppColors.error,
             ),
           ),
           const SizedBox(width: 12),
@@ -644,7 +556,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  product['name'],
+                  product['name'].toString(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -655,7 +567,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  product['category'],
+                  product['category'].toString(),
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -678,20 +590,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.10),
+                  color: statusColor.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Text(
                   archived
                       ? 'Archived'
                       : inStock
-                          ? 'In Stock'
-                          : 'Out of stock',
+                      ? 'In Stock'
+                      : 'Out of stock',
                   style: TextStyle(
                     color: statusColor,
                     fontSize: 10,
@@ -701,10 +610,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
               const SizedBox(height: 7),
               Text(
-                '${product['quantity']} pcs',
+                ' $godownQuantity pcs',
                 style: const TextStyle(
                   color: AppColors.textPrimary,
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -781,10 +690,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.delete_outline,
-                          color: AppColors.error,
-                        ),
+                        Icon(Icons.delete_outline, color: AppColors.error),
                         SizedBox(width: 10),
                         Text(
                           'Delete Permanently',
@@ -805,8 +711,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   // ADD PRODUCT
 
   Future<void> _addProduct() async {
-    final availableCategories =
-        categories.where((c) => c != 'All').toList();
+    final availableCategories = categories.where((c) => c != 'All').toList();
 
     if (availableCategories.isEmpty) {
       _showMessage('Please add a category first.');
@@ -815,9 +720,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => ProductFormDialog(
-        categories: availableCategories,
-      ),
+      builder: (_) => ProductFormDialog(categories: availableCategories),
     );
 
     if (result == null || !mounted) return;
@@ -837,21 +740,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
   // EDIT PRODUCT
 
   Future<void> _editProduct(Map<String, dynamic> product) async {
+    final availableCategories = categories.where((c) => c != 'All').toList();
+
+    if (availableCategories.isEmpty) {
+      _showMessage('Please add a category first.');
+      return;
+    }
+
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => ProductFormDialog(
-        categories: categories.where((c) => c != 'All').toList(),
-        product: product,
-      ),
+      builder: (_) =>
+          ProductFormDialog(categories: availableCategories, product: product),
     );
 
     if (result == null || !mounted) return;
 
     try {
-      await stockServices.updateProduct(
-        product['id'] as int,
-        result,
-      );
+      await stockServices.updateProduct(product['id'] as int, result);
 
       await _loadData();
 
@@ -867,6 +772,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   void _showProductDetails(Map<String, dynamic> product) {
     final archived = product['archived'] == true;
+
+    final int godownQuantity = _getGodownQuantity(product);
+    final int shopQuantity = _getShopQuantity(product);
 
     showDialog(
       context: context,
@@ -907,19 +815,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 _detailRow('Product Name', product['name'].toString()),
                 _detailRow('Category', product['category'].toString()),
                 _detailRow('Price', 'Rs. ${product['price']}'),
-                _detailRow('Quantity', '${product['quantity']} pcs'),
+                _detailRow('Godown Quantity', '$godownQuantity pcs'),
+                _detailRow('Shop Quantity', '$shopQuantity pcs'),
                 _detailRow(
                   'Minimum Stock Level',
                   '${product['minimumStock'] ?? 0} pcs',
                 ),
                 _detailRow(
-                  'Stock Status',
-                  product['quantity'] > 0 ? 'In Stock' : 'Out of Stock',
+                  'Godown Stock Status',
+                  godownQuantity > 0 ? 'In Stock' : 'Out of Stock',
                 ),
-                _detailRow(
-                  'Archive Status',
-                  archived ? 'Archived' : 'Active',
-                ),
+                _detailRow('Archive Status', archived ? 'Archived' : 'Active'),
                 const SizedBox(height: 8),
                 const Text(
                   'Description',
@@ -1033,7 +939,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           ),
           content: Text(
-            'Are you sure you want to permanently delete "${product['name']}"?',
+            'Are you sure you want to permanently delete '
+            '"${product['name']}"?',
             style: const TextStyle(color: AppColors.textSecondary),
           ),
           actions: [
@@ -1082,9 +989,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       context: context,
       builder: (_) => CategoryManagerDialog(
         categories: currentCategories,
-        usedCategories: products
-            .map((p) => p['category'].toString())
-            .toSet(),
+        usedCategories: products.map((p) => p['category'].toString()).toSet(),
       ),
     );
 
@@ -1124,10 +1029,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.primary,
-      ),
+      SnackBar(content: Text(message), backgroundColor: AppColors.primary),
     );
   }
 }
@@ -1138,11 +1040,7 @@ class ProductFormDialog extends StatefulWidget {
   final List<String> categories;
   final Map<String, dynamic>? product;
 
-  const ProductFormDialog({
-    super.key,
-    required this.categories,
-    this.product,
-  });
+  const ProductFormDialog({super.key, required this.categories, this.product});
 
   @override
   State<ProductFormDialog> createState() => _ProductFormDialogState();
@@ -1153,7 +1051,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
 
   late final TextEditingController nameController;
   late final TextEditingController priceController;
-  
+  late final TextEditingController quantityController;
   late final TextEditingController minimumStockController;
   late final TextEditingController descriptionController;
 
@@ -1175,11 +1073,11 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
       text: product?['price']?.toString() ?? '',
     );
 
-   
+    // Quantity is intentionally left blank.
+    // The hint "0" is only a placeholder, not a saved value.
+    quantityController = TextEditingController();
 
-    minimumStockController = TextEditingController(
-      text: product?['minimumStock']?.toString() ?? '5',
-    );
+    minimumStockController = TextEditingController(text: '');
 
     descriptionController = TextEditingController(
       text: product?['description']?.toString() ?? '',
@@ -1196,7 +1094,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   void dispose() {
     nameController.dispose();
     priceController.dispose();
-    
+    quantityController.dispose();
     minimumStockController.dispose();
     descriptionController.dispose();
     super.dispose();
@@ -1206,9 +1104,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
         isEditing ? 'Edit Product' : 'Add New Product',
         style: const TextStyle(
@@ -1235,14 +1131,13 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                     return null;
                   },
                 ),
+
                 const SizedBox(height: 15),
+
                 DropdownButtonFormField<String>(
-                  value: selectedCategory,
+                  initialValue: selectedCategory,
                   isExpanded: true,
-                  decoration: _decoration(
-                    'Category',
-                    Icons.category_outlined,
-                  ),
+                  decoration: _decoration('Category', Icons.category_outlined),
                   items: widget.categories.map((category) {
                     return DropdownMenuItem(
                       value: category,
@@ -1257,7 +1152,9 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                     }
                   },
                 ),
+
                 const SizedBox(height: 15),
+
                 _buildField(
                   controller: priceController,
                   label: 'Price',
@@ -1267,21 +1164,56 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                   ),
                   validator: (value) {
                     final price = double.tryParse(value ?? '');
+
                     if (price == null || price <= 0) {
                       return 'Enter a valid price';
                     }
+
                     return null;
                   },
                 ),
+
+                // INITIAL GODOWN QUANTITY
+                // Only visible when adding a new product.
+                if (!isEditing) ...[
+                  const SizedBox(height: 15),
+
+                  _buildField(
+                    controller: quantityController,
+                    label: 'Initial Warehouse Quantity',
+                    icon: Icons.warehouse_outlined,
+                    hint: '0',
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      // User must enter a quantity manually.
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Please enter initial quantity';
+                      }
+
+                      final quantity = int.tryParse(value.trim());
+
+                      if (quantity == null || quantity < 0) {
+                        return 'Enter a valid quantity';
+                      }
+
+                      return null;
+                    },
+                  ),
+                ],
+
                 const SizedBox(height: 15),
-               
+
                 _buildField(
                   controller: minimumStockController,
                   label: 'Minimum Stock Level',
                   icon: Icons.warning_amber_outlined,
                   keyboardType: TextInputType.number,
                   validator: (value) {
-                    final minimumStock = int.tryParse(value ?? '');
+                    if (value == null || value.trim().isEmpty) {
+                      return null;
+                    }
+
+                    final minimumStock = int.tryParse(value.trim());
 
                     if (minimumStock == null || minimumStock < 0) {
                       return 'Enter a valid minimum stock level';
@@ -1290,7 +1222,9 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                     return null;
                   },
                 ),
+
                 const SizedBox(height: 15),
+
                 _buildField(
                   controller: descriptionController,
                   label: 'Description (Optional)',
@@ -1322,10 +1256,13 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
     );
   }
 
+  // TEXT FORM FIELD
+
   Widget _buildField({
     required TextEditingController controller,
     required String label,
     required IconData icon,
+    String? hint,
     TextInputType keyboardType = TextInputType.text,
     String? Function(String?)? validator,
     int maxLines = 1,
@@ -1335,38 +1272,51 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
       keyboardType: keyboardType,
       maxLines: maxLines,
       validator: validator,
-      decoration: _decoration(label, icon),
-    );
-  }
-
-  InputDecoration _decoration(String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon, color: AppColors.primary),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
+      decoration: _decoration(label, icon).copyWith(
+        hintText: hint,
+        hintStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 14,
         ),
       ),
     );
   }
 
- void _saveProduct() {
-  if (!_formKey.currentState!.validate()) return;
+  // INPUT DECORATION
 
-  Navigator.pop(context, {
-    'name': nameController.text.trim(),
-    'category': selectedCategory,
-    'price': double.parse(priceController.text.trim()),
-    'minimumStock': int.parse(minimumStockController.text.trim()),
-    'description': descriptionController.text.trim(),
-  });
-}
+  InputDecoration _decoration(String label, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: AppColors.primary),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+    );
+  }
+
+  // SAVE PRODUCT
+
+  void _saveProduct() {
+    if (!_formKey.currentState!.validate()) return;
+
+    final result = <String, dynamic>{
+      'name': nameController.text.trim(),
+      'category': selectedCategory,
+      'price': double.parse(priceController.text.trim()),
+      'minimumStock': int.tryParse(minimumStockController.text.trim()) ?? 0,
+      'description': descriptionController.text.trim(),
+    };
+
+    // Initial quantity is sent only for a new product.
+    // It will be saved as Godown quantity.
+    if (!isEditing) {
+      result['quantity'] = int.parse(quantityController.text.trim());
+    }
+
+    Navigator.pop(context, result);
+  }
 }
 
 // CATEGORY MANAGER DIALOG
@@ -1382,8 +1332,7 @@ class CategoryManagerDialog extends StatefulWidget {
   });
 
   @override
-  State<CategoryManagerDialog> createState() =>
-      _CategoryManagerDialogState();
+  State<CategoryManagerDialog> createState() => _CategoryManagerDialogState();
 }
 
 class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
@@ -1393,6 +1342,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
   @override
   void initState() {
     super.initState();
+
     categoryList = List<String>.from(widget.categories);
     categoryController = TextEditingController();
   }
@@ -1402,6 +1352,8 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
     categoryController.dispose();
     super.dispose();
   }
+
+  // ADD CATEGORY
 
   void _addCategory() {
     final name = categoryController.text.trim();
@@ -1413,9 +1365,9 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
     );
 
     if (exists) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Category already exists')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Category already exists')));
       return;
     }
 
@@ -1424,6 +1376,8 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
       categoryController.clear();
     });
   }
+
+  // REMOVE CATEGORY
 
   void _removeCategory(String category) {
     if (widget.usedCategories.contains(category)) {
@@ -1446,15 +1400,10 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text(
         'Manage Categories',
-        style: TextStyle(
-          color: AppColors.primary,
-          fontWeight: FontWeight.bold,
-        ),
+        style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
       ),
       content: SizedBox(
         width: 380,
@@ -1473,9 +1422,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: AppColors.primary,
-                        ),
+                        borderSide: const BorderSide(color: AppColors.primary),
                       ),
                     ),
                     onSubmitted: (_) => _addCategory(),
@@ -1499,9 +1446,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
                       padding: EdgeInsets.all(20),
                       child: Text(
                         'No categories available',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                        ),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
                     )
                   : ListView.builder(
@@ -1509,8 +1454,8 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
                       itemCount: categoryList.length,
                       itemBuilder: (context, index) {
                         final category = categoryList[index];
-                        final inUse =
-                            widget.usedCategories.contains(category);
+
+                        final inUse = widget.usedCategories.contains(category);
 
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -1531,9 +1476,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
                                 : 'Delete category',
                             onPressed: () => _removeCategory(category),
                             icon: Icon(
-                              inUse
-                                  ? Icons.lock_outline
-                                  : Icons.delete_outline,
+                              inUse ? Icons.lock_outline : Icons.delete_outline,
                               color: inUse
                                   ? AppColors.textSecondary
                                   : AppColors.error,
@@ -1546,10 +1489,7 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
             const SizedBox(height: 8),
             const Text(
               'Categories assigned to products cannot be deleted.',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 11,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
             ),
           ],
         ),

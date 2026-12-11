@@ -177,7 +177,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: selectedRole,
+          initialValue: selectedRole,
           decoration: InputDecoration(
             prefixIcon: const Icon(
               Icons.work_outline,
@@ -241,7 +241,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(14),
         child: Form(
           key: _formKey,
           child: Column(
@@ -249,7 +249,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
             children: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(18),
@@ -293,7 +293,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 ),
               ),
 
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
 
               const Text(
                 'Staff Information',
@@ -304,7 +304,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 ),
               ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               _buildTextField(
                 label: 'Full Name',
@@ -319,7 +319,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 },
               ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               _buildTextField(
                 label: 'Phone Number',
@@ -338,7 +338,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 },
               ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               _buildTextField(
                 label: 'Email Address',
@@ -363,11 +363,11 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 },
               ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               _buildRoleDropdown(),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               _buildTextField(
                 label: 'Address',
@@ -382,7 +382,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 },
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
 
               SizedBox(
                 width: double.infinity,
@@ -416,7 +416,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
             ],
           ),
         ),

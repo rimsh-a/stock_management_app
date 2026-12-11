@@ -23,40 +23,6 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
-  bool _isCheckingAccount = true;
-  bool _accountExists = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkExistingAccount();
-  }
-
-  Future<void> _checkExistingAccount() async {
-    try {
-      final exists = await _authService.hasAccount();
-
-      if (!mounted) return;
-
-      setState(() {
-        _accountExists = exists;
-        _isCheckingAccount = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _isCheckingAccount = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Account check failed: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
 
   @override
   void dispose() {
@@ -210,97 +176,14 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildExistingAccountMessage() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(25),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 25,
-            offset: const Offset(0, 10),
-          ),
-        ],
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Container(
-            height: 75,
-            width: 75,
-            decoration: BoxDecoration(
-              color: AppColors.warmSand,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: const Icon(
-              Icons.verified_user_rounded,
-              color: AppColors.primary,
-              size: 42,
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Account Already Exists',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'An owner account has already been registered. '
-            'You cannot create another account. '
-            'Please login using your existing email and password.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 25),
-          SizedBox(
-            width: double.infinity,
-            height: 53,
-            child: ElevatedButton(
-              onPressed: _goToLogin,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'LOGIN TO YOUR ACCOUNT',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ),
-        ],
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }
 
   Widget _buildRegistrationForm() {
     return Container(
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(22),
@@ -333,7 +216,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             const Center(
               child: Text(
                 'Create Account',
@@ -347,15 +230,11 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Set up your administrator account to '
-              'start managing your inventory.',
+              'Create an account to manage your own inventory data.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
 
             const Text(
               'Email Address',
@@ -379,8 +258,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                   return 'Please enter your email';
                 }
 
-                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                    .hasMatch(email)) {
+                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
                   return 'Please enter a valid email';
                 }
 
@@ -388,7 +266,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               },
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             const Text(
               'Password',
@@ -431,7 +309,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               },
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             const Text(
               'Confirm Password',
@@ -450,8 +328,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                 suffixIcon: IconButton(
                   onPressed: () {
                     setState(() {
-                      _obscureConfirmPassword =
-                          !_obscureConfirmPassword;
+                      _obscureConfirmPassword = !_obscureConfirmPassword;
                     });
                   },
                   icon: Icon(
@@ -475,7 +352,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               },
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
 
             SizedBox(
               width: double.infinity,
@@ -499,15 +376,12 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               ),
             ),
 
-            const SizedBox(height: 15),
+            const SizedBox(height: 10),
 
             const Center(
               child: Text(
-                'This setup is available only once.',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
+                'Each account has separate inventory data.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ),
 
@@ -553,21 +427,17 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(16),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
-                  child: _accountExists
-                      ? _buildExistingAccountMessage()
-                      : _buildRegistrationForm(),
+                  child: _buildRegistrationForm(),
                 ),
               ),
             ),
           ),
 
-          if (_isCheckingAccount || _isLoading)
-            const Positioned.fill(
-              child: AnimatedLoadingOverlay(),
-            ),
+          if (_isLoading)
+            const Positioned.fill(child: AnimatedLoadingOverlay()),
         ],
       ),
     );

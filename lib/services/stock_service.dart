@@ -9,6 +9,11 @@ class StockServices {
     return await DatabaseHelper.instance.database;
   }
 
+  // REMOVE OLD DEFAULT PRODUCTS
+
+ 
+
+
   // GET ALL PRODUCTS
 
   Future<List<Map<String, dynamic>>> getProducts() async {
@@ -22,48 +27,53 @@ class StockServices {
 
   // ADD PRODUCT
 
- Future<int> addProduct(Map<String, dynamic> product) async {
-  final db = await _db;
+  Future<int> addProduct(Map<String, dynamic> product) async {
+    final db = await _db;
 
-  return await db.insert(
-    DatabaseTables.productsTable,
-    {
-      'name': product['name'],
-      'category': product['category'],
-      'price': product['price'],
+    final initialQuantity =
+        (product['quantity'] as num?)?.toInt() ?? 0;
 
-      // New product always starts with zero stock.
-      'quantity': 0,
+    if (initialQuantity < 0) {
+      throw Exception('Initial quantity cannot be negative.');
+    }
 
-      'minimumStock': product['minimumStock'] ?? 0,
-      'description': product['description'] ?? '',
-      'isArchived': product['archived'] == true ? 1 : 0,
-    },
-  );
-}
+    return await db.insert(
+      DatabaseTables.productsTable,
+      {
+        'name': product['name'],
+        'category': product['category'],
+        'price': product['price'],
+        'quantity': initialQuantity,
+        'shopQuantity': 0,
+        'minimumStock': product['minimumStock'] ?? 0,
+        'description': product['description'] ?? '',
+        'isArchived': product['archived'] == true ? 1 : 0,
+      },
+    );
+  }
+
   // UPDATE PRODUCT
 
- Future<int> updateProduct(
-  int id,
-  Map<String, dynamic> product,
-) async {
-  final db = await _db;
+  Future<int> updateProduct(
+    int id,
+    Map<String, dynamic> product,
+  ) async {
+    final db = await _db;
 
-  return await db.update(
-    DatabaseTables.productsTable,
-    {
-      'name': product['name'],
-      'category': product['category'],
-      'price': product['price'],
+    return await db.update(
+      DatabaseTables.productsTable,
+      {
+        'name': product['name'],
+        'category': product['category'],
+        'price': product['price'],
+        'minimumStock': product['minimumStock'] ?? 0,
+        'description': product['description'] ?? '',
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
 
-      // Quantity is not changed while editing product.
-      'minimumStock': product['minimumStock'] ?? 0,
-      'description': product['description'] ?? '',
-    },
-    where: 'id = ?',
-    whereArgs: [id],
-  );
-}
   // ARCHIVE PRODUCT
 
   Future<int> archiveProduct(int id) async {
@@ -152,7 +162,7 @@ class StockServices {
     return true;
   }
 
-  // SAVE STOCK IN
+  // SAVE STOCK IN: GODOWN TO SHOP
 
   Future<void> addStockIn({
     required int productId,
@@ -161,12 +171,16 @@ class StockServices {
     String? supplier,
     String? notes,
   }) async {
+    if (quantity <= 0) {
+      throw Exception('Stock In quantity must be greater than 0.');
+    }
+
     final db = await _db;
 
     await db.transaction((txn) async {
       final products = await txn.query(
         DatabaseTables.productsTable,
-        columns: ['id', 'quantity'],
+        columns: ['id', 'quantity', 'shopQuantity'],
         where: 'id = ? AND isArchived = 0',
         whereArgs: [productId],
       );
@@ -175,22 +189,34 @@ class StockServices {
         throw Exception('Product not found or archived.');
       }
 
-      final currentQuantity = products.first['quantity'] as int;
+      final godownQuantity =
+          (products.first['quantity'] as num).toInt();
+
+      final shopQuantity =
+          (products.first['shopQuantity'] as num?)?.toInt() ?? 0;
+
+      if (quantity > godownQuantity) {
+        throw Exception(
+          'Stock In quantity exceeds available Godown stock '
+          '($godownQuantity).',
+        );
+      }
 
       await txn.update(
         DatabaseTables.productsTable,
         {
-          'quantity': currentQuantity + quantity,
+          'quantity': godownQuantity - quantity,
+          'shopQuantity': shopQuantity + quantity,
         },
         where: 'id = ?',
         whereArgs: [productId],
       );
 
       final reason = [
-        if (supplier != null && supplier.isNotEmpty)
-          'Supplier: $supplier',
-        if (notes != null && notes.isNotEmpty)
-          'Notes: $notes',
+        if (supplier != null && supplier.trim().isNotEmpty)
+          'Supplier: ${supplier.trim()}',
+        if (notes != null && notes.trim().isNotEmpty)
+          'Notes: ${notes.trim()}',
       ].join(' | ');
 
       await txn.insert(
@@ -227,7 +253,7 @@ class StockServices {
     ''');
   }
 
-  // SAVE STOCK OUT
+  // SAVE STOCK OUT: SHOP ONLY
 
   Future<void> addStockOut({
     required int productId,
@@ -236,12 +262,16 @@ class StockServices {
     String? issuedTo,
     String? notes,
   }) async {
+    if (quantity <= 0) {
+      throw Exception('Stock Out quantity must be greater than 0.');
+    }
+
     final db = await _db;
 
     await db.transaction((txn) async {
       final products = await txn.query(
         DatabaseTables.productsTable,
-        columns: ['id', 'quantity'],
+        columns: ['id', 'shopQuantity'],
         where: 'id = ? AND isArchived = 0',
         whereArgs: [productId],
       );
@@ -250,29 +280,30 @@ class StockServices {
         throw Exception('Product not found or archived.');
       }
 
-      final currentQuantity = products.first['quantity'] as int;
+      final shopQuantity =
+          (products.first['shopQuantity'] as num?)?.toInt() ?? 0;
 
-      if (quantity > currentQuantity) {
-        throw Exception('Stock Out quantity exceeds available stock.');
+      if (quantity > shopQuantity) {
+        throw Exception(
+          'Stock Out quantity exceeds available Shop stock '
+          '($shopQuantity).',
+        );
       }
 
       await txn.update(
         DatabaseTables.productsTable,
         {
-          'quantity': currentQuantity - quantity,
+          'shopQuantity': shopQuantity - quantity,
         },
         where: 'id = ?',
         whereArgs: [productId],
       );
 
-      // Save only Issued To and Notes.
-      // Reason selection has been removed.
-
       final details = [
-        if (issuedTo != null && issuedTo.isNotEmpty)
-          'Issued to: $issuedTo',
-        if (notes != null && notes.isNotEmpty)
-          'Notes: $notes',
+        if (issuedTo != null && issuedTo.trim().isNotEmpty)
+          'Issued to: ${issuedTo.trim()}',
+        if (notes != null && notes.trim().isNotEmpty)
+          'Notes: ${notes.trim()}',
       ].join(' | ');
 
       await txn.insert(
@@ -293,7 +324,7 @@ class StockServices {
   Future<List<Map<String, dynamic>>> getStockOutEntries() async {
     final db = await _db;
 
-    return await db.rawQuery('''
+    final entries = await db.rawQuery('''
       SELECT
         stock_movements.id,
         stock_movements.productId,
@@ -307,5 +338,23 @@ class StockServices {
       WHERE stock_movements.type = 'OUT'
       ORDER BY stock_movements.id DESC
     ''');
+
+    return entries.map((entry) {
+      final reason = entry['reason']?.toString() ?? '';
+
+      String issuedTo = 'Not specified';
+
+      for (final part in reason.split(' | ')) {
+        if (part.startsWith('Issued to: ')) {
+          issuedTo = part.replaceFirst('Issued to: ', '');
+          break;
+        }
+      }
+
+      return {
+        ...entry,
+        'issuedTo': issuedTo,
+      };
+    }).toList();
   }
 }

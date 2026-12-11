@@ -208,7 +208,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
   Widget _buildSummary() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
       child: Row(
         children: [
           Expanded(
@@ -240,7 +240,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
@@ -275,7 +275,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: TextField(
         controller: _searchController,
         onChanged: (_) => setState(() {}),
@@ -301,7 +301,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
           filled: true,
           fillColor: AppColors.white,
           contentPadding:
-              const EdgeInsets.symmetric(vertical: 14),
+              const EdgeInsets.symmetric(vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: AppColors.border),
@@ -323,7 +323,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     final filters = ['All', 'Stock In', 'Stock Out'];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
       child: Row(
         children: filters.map((filter) {
           final isSelected = selectedFilter == filter;
@@ -339,7 +339,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                   });
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? AppColors.primary
@@ -369,7 +369,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
   Widget _buildHistoryList() {
     if (isLoading) {
       return const Padding(
-        padding: EdgeInsets.all(40),
+        padding: EdgeInsets.all(24),
         child: Center(
           child: CircularProgressIndicator(
             color: AppColors.primary,
@@ -380,7 +380,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
     if (errorMessage != null) {
       return Padding(
-        padding: const EdgeInsets.all(25),
+        padding: const EdgeInsets.all(18),
         child: Column(
           children: [
             const Icon(
@@ -410,7 +410,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
     if (entries.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.all(25),
+        padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -443,7 +443,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Column(
         children: entries.map(_historyCard).toList(),
       ),
@@ -460,8 +460,8 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
         int.tryParse(entry['quantity'].toString()) ?? 0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 13),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(17),
@@ -522,7 +522,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                 ),
               ),
               Text(
-                '${isStockIn ? '+' : '-'}$quantity units',
+                '$quantity units',
                 style: TextStyle(
                   color: typeColor,
                   fontSize: 14,

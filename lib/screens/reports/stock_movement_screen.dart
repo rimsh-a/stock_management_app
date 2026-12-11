@@ -223,13 +223,13 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         onRefresh: _loadMovements,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildSummary(),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
 
               const Text(
                 'Movement History',
@@ -244,16 +244,16 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
 
               _buildSearchField(),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               _buildFilters(),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               if (_isLoading)
                 const Center(
                   child: Padding(
-                    padding: EdgeInsets.all(35),
+                    padding: EdgeInsets.all(22),
                     child: CircularProgressIndicator(
                       color: AppColors.primary,
                     ),
@@ -305,7 +305,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
 
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppColors.warmSand,
             borderRadius: BorderRadius.circular(14),
@@ -468,8 +468,8 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         : Icons.arrow_upward;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(14),
@@ -541,7 +541,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
               ),
               const Spacer(),
               Text(
-                '${isStockIn ? '+' : '-'}${movement['quantity']} units',
+                '${movement['quantity']} units',
                 style: TextStyle(
                   color: movementColor,
                   fontWeight: FontWeight.bold,
@@ -610,7 +610,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
 
   Widget _buildEmptyState() {
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 45),
+      padding: EdgeInsets.symmetric(vertical: 28),
       child: Center(
         child: Column(
           children: [
@@ -638,7 +638,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
   Widget _buildErrorState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 35),
+        padding: const EdgeInsets.symmetric(vertical: 22),
         child: Column(
           children: [
             const Icon(

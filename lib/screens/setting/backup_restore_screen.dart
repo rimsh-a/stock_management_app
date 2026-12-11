@@ -65,7 +65,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       final permissions = await db.query(DatabaseTables.permissionsTable);
       final movements = await db.query(DatabaseTables.stockMovementsTable);
       final storeInformation = await db.query(DatabaseTables.storeTable);
-      final users = await db.query(DatabaseTables.usersTable);
 
       final now = DateTime.now();
 
@@ -81,7 +80,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           DatabaseTables.permissionsTable: permissions,
           DatabaseTables.stockMovementsTable: movements,
           DatabaseTables.storeTable: storeInformation,
-          DatabaseTables.usersTable: users,
+          DatabaseTables.usersTable: <Map<String, Object?>>[],
         },
       };
 
@@ -90,7 +89,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       final bytes = Uint8List.fromList(utf8.encode(jsonString));
 
       final fileName =
-          'stock_management_backup_'
+          'stockease_backup_'
           '${now.year}${now.month.toString().padLeft(2, '0')}'
           '${now.day.toString().padLeft(2, '0')}_'
           '${now.hour.toString().padLeft(2, '0')}'
@@ -170,7 +169,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         DatabaseTables.permissionsTable,
         DatabaseTables.stockMovementsTable,
         DatabaseTables.storeTable,
-        DatabaseTables.usersTable,
       ];
 
       // Check that all required tables are present.
@@ -250,7 +248,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         await transaction.delete(DatabaseTables.categoriesTable);
         await transaction.delete(DatabaseTables.staffTable);
         await transaction.delete(DatabaseTables.storeTable);
-        await transaction.delete(DatabaseTables.usersTable);
 
         // Insert parent records before child records.
         final insertionOrder = [
@@ -260,7 +257,6 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           DatabaseTables.permissionsTable,
           DatabaseTables.stockMovementsTable,
           DatabaseTables.storeTable,
-          DatabaseTables.usersTable,
         ];
 
         for (final table in insertionOrder) {
@@ -323,17 +319,17 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 14),
 
                 _buildLastBackupCard(),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 14),
 
                 const Text(
                   'Backup & Restore',
@@ -352,7 +348,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 
                 _buildRestoreCard(),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 14),
 
                 const Text(
                   'Backup History',
@@ -385,7 +381,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(16),
@@ -430,7 +426,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   Widget _buildLastBackupCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.warmSand,
         borderRadius: BorderRadius.circular(14),
@@ -507,7 +503,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(14),
@@ -548,7 +544,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           SizedBox(
             width: double.infinity,
@@ -578,7 +574,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     if (_backupHistory.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(25),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(14),
@@ -607,8 +603,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     return Column(
       children: _backupHistory.map((backup) {
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(15),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(12),

@@ -1,7 +1,7 @@
 class DatabaseTables {
   // Database name and version
   static const String databaseName = 'stock_management.db';
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 4;
 
   // Products Table
   static const String productsTable = 'products';
@@ -14,6 +14,7 @@ class DatabaseTables {
       category TEXT NOT NULL,
       price REAL NOT NULL,
       quantity INTEGER NOT NULL DEFAULT 0,
+      shopQuantity INTEGER NOT NULL DEFAULT 0,
       minimumStock INTEGER NOT NULL DEFAULT 0,
       description TEXT,
       isArchived INTEGER NOT NULL DEFAULT 0
@@ -102,7 +103,8 @@ class DatabaseTables {
       email TEXT NOT NULL UNIQUE,
       passwordHash TEXT NOT NULL,
       recoveryCodeHash TEXT NOT NULL,
-      createdAt TEXT NOT NULL
+      createdAt TEXT NOT NULL,
+      legacyDataMigrated INTEGER NOT NULL DEFAULT 0
     )
   ''';
 }

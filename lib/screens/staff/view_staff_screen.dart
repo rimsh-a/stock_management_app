@@ -114,7 +114,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
       ),
       builder: (context) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 25, 22, 35),
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -128,7 +128,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
 
               Center(
                 child: CircleAvatar(
@@ -175,7 +175,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
 
               const Text(
                 'Staff Information',
@@ -185,7 +185,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
               _detailRow(
                 Icons.person_outline,
@@ -221,8 +221,8 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
 
   Widget _detailRow(IconData icon, String title, String value) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 13),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(13),
@@ -267,7 +267,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
   Widget _buildStaffList() {
     if (isLoading) {
       return const Padding(
-        padding: EdgeInsets.all(35),
+        padding: EdgeInsets.all(22),
         child: Center(
           child: CircularProgressIndicator(
             color: AppColors.primary,
@@ -279,7 +279,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
     if (errorMessage != null) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(25),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(15),
@@ -316,7 +316,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
     if (filteredStaff.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(30),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(15),
@@ -352,7 +352,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
         final role = (staff['role'] ?? 'Employee').toString();
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 13),
+          margin: const EdgeInsets.only(bottom: 8),
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(15),
@@ -442,13 +442,13 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
         onRefresh: _loadStaff,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(18),
@@ -487,7 +487,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                                 ? 'Loading staff members...'
                                 : '${staffMembers.length} staff members registered',
                             style: TextStyle(
-                              color: AppColors.white.withOpacity(0.8),
+                              color: AppColors.white.withValues(alpha: 0.8),
                               fontSize: 12,
                             ),
                           ),
@@ -498,7 +498,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                 ),
               ),
 
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
 
               const Text(
                 'Staff Members',
@@ -508,7 +508,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 10),
 
               TextField(
                 controller: _searchController,
@@ -558,7 +558,7 @@ class _ViewStaffScreenState extends State<ViewStaffScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               _buildStaffList(),
             ],

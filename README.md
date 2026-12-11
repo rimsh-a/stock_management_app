@@ -1,6 +1,6 @@
-# stock_management
+# StockEase
 
-A new Flutter project.
+StockEase is a Flutter app for managing products, stock movements, and inventory reports.
 
 ## Getting Started
 

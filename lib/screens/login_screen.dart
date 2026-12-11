@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
@@ -43,9 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (isLoggedIn) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (context) => const HomeScreen(),
-          ),
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
         );
         return;
       }
@@ -95,9 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (success) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (context) => const HomeScreen(),
-          ),
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
         );
       } else {
         setState(() {
@@ -130,18 +125,14 @@ class _LoginScreenState extends State<LoginScreen> {
   void _openForgotPassword() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const ForgotPasswordScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const ForgotPasswordScreen()),
     );
   }
 
   void _openRegister() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const AccountSetupScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const AccountSetupScreen()),
     );
   }
 
@@ -169,20 +160,18 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 30,
+                  horizontal: 18,
+                  vertical: 16,
                 ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 450,
-                  ),
+                  constraints: const BoxConstraints(maxWidth: 450),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          vertical: 35,
-                          horizontal: 24,
+                          vertical: 20,
+                          horizontal: 18,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
@@ -193,19 +182,21 @@ class _LoginScreenState extends State<LoginScreen> {
                             Container(
                               height: 75,
                               width: 75,
-                              decoration: const BoxDecoration(
-                                color: AppColors.white,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.inventory_2_rounded,
-                                size: 38,
+                              decoration: BoxDecoration(
                                 color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image.asset(
+                                  'assets/icons/app_icon.png',
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 12),
                             const Text(
-                              'STOCK MANAGER',
+                              'StockEase',
                               style: TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.bold,
@@ -215,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 8),
                             const Text(
-                              'Manage your inventory with ease',
+                              'Simplify Stock. Grow Smarter.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 14,
@@ -226,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 18),
 
                       const Text(
                         'Welcome Back!',
@@ -247,7 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 16),
 
                       Form(
                         key: _formKey,
@@ -269,9 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               keyboardType: TextInputType.emailAddress,
                               decoration: InputDecoration(
                                 hintText: 'Enter your email',
-                                prefixIcon: const Icon(
-                                  Icons.email_outlined,
-                                ),
+                                prefixIcon: const Icon(Icons.email_outlined),
                                 filled: true,
                                 fillColor: AppColors.white,
                                 border: OutlineInputBorder(
@@ -308,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               },
                             ),
 
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 14),
 
                             const Text(
                               'Password',
@@ -325,9 +314,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               obscureText: _obscurePassword,
                               decoration: InputDecoration(
                                 hintText: 'Enter your password',
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline,
-                                ),
+                                prefixIcon: const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
                                   onPressed: () {
                                     setState(() {
@@ -404,7 +391,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ],
                             ),
 
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 12),
 
                             SizedBox(
                               height: 54,
@@ -432,16 +419,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 14),
 
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Text(
                             "Don't have an account? ",
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                            ),
+                            style: TextStyle(color: AppColors.textSecondary),
                           ),
                           TextButton(
                             onPressed: _openRegister,
@@ -456,11 +441,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
 
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 12),
 
                       const Center(
                         child: Text(
-                          'Stock Management System',
+                          'StockEase',
                           style: TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 12,
@@ -475,9 +460,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
 
           if (_isLoading)
-            const Positioned.fill(
-              child: AnimatedLoadingOverlay(),
-            ),
+            const Positioned.fill(child: AnimatedLoadingOverlay()),
         ],
       ),
     );

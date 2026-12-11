@@ -265,13 +265,13 @@ class _ManageEmployeeAccessScreenState
                   child: Text('No employees found.'),
                 )
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildHeader(),
 
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 14),
 
                       const Text(
                         'Employee List',
@@ -292,7 +292,7 @@ class _ManageEmployeeAccessScreenState
                         ),
                       ),
 
-                      const SizedBox(height: 15),
+                      const SizedBox(height: 10),
 
                       ...List.generate(
                         _employees.length,
@@ -300,7 +300,7 @@ class _ManageEmployeeAccessScreenState
                       ),
 
                       if (_selectedEmployeeIndex != null) ...[
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 14),
                         _buildPermissionsSection(),
                       ],
                     ],
@@ -312,7 +312,7 @@ class _ManageEmployeeAccessScreenState
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(16),
@@ -362,7 +362,7 @@ class _ManageEmployeeAccessScreenState
     final isSelected = _selectedEmployeeIndex == index;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 11),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(14),
@@ -380,7 +380,7 @@ class _ManageEmployeeAccessScreenState
         child: InkWell(
           onTap: () => _selectEmployee(index),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 CircleAvatar(
@@ -448,7 +448,7 @@ class _ManageEmployeeAccessScreenState
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
@@ -476,14 +476,14 @@ class _ManageEmployeeAccessScreenState
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           ..._permissionItems.map((item) {
             final String title = item['title'] as String;
             final bool isEnabled = permissions[title] as bool;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 12),
+              margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 10,

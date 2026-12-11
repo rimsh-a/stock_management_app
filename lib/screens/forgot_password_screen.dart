@@ -188,13 +188,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 15),
+                const SizedBox(height: 10),
 
                 Center(
                   child: Container(
@@ -212,7 +212,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
 
                 const Center(
                   child: Text(
@@ -238,7 +238,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 30),
+                const SizedBox(height: 18),
 
                 _buildLabel('Email Address'),
                 const SizedBox(height: 9),
@@ -266,7 +266,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   },
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
 
                 _buildLabel('Recovery Code'),
                 const SizedBox(height: 9),
@@ -287,7 +287,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   },
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
 
                 _buildLabel('New Password'),
                 const SizedBox(height: 9),
@@ -325,7 +325,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   },
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
 
                 _buildLabel('Confirm New Password'),
                 const SizedBox(height: 9),
@@ -364,7 +364,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   },
                 ),
 
-                const SizedBox(height: 30),
+                const SizedBox(height: 18),
 
                 SizedBox(
                   width: double.infinity,
@@ -398,7 +398,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
 
                 const Center(
                   child: Text(

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
@@ -43,19 +42,21 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
       if (!mounted) return;
 
       setState(() {
-        products = result.where((product) {
-          return (product['isArchived'] ?? 0) == 0;
-        }).map((product) {
-          return {
-            'id': product['id'],
-            'name': product['name'] ?? '',
-            'category': product['category'] ?? '',
-            'quantity': (product['quantity'] as num?)?.toInt() ?? 0,
-            'price': (product['price'] as num?)?.toDouble() ?? 0.0,
-            'threshold':
-                (product['minimumStock'] as num?)?.toInt() ?? 0,
-          };
-        }).toList();
+        products = result
+            .where((product) {
+              return (product['isArchived'] ?? 0) == 0;
+            })
+            .map((product) {
+              return {
+                'id': product['id'],
+                'name': product['name'] ?? '',
+                'category': product['category'] ?? '',
+                'quantity': (product['shopQuantity'] as num?)?.toInt() ?? 0,
+                'price': (product['price'] as num?)?.toDouble() ?? 0.0,
+                'threshold': (product['minimumStock'] as num?)?.toInt() ?? 0,
+              };
+            })
+            .toList();
 
         isLoading = false;
       });
@@ -69,23 +70,21 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
     }
   }
 
-  int get totalUnits => products.fold(
-        0,
-        (sum, product) => sum + (product['quantity'] as int),
-      );
+  int get totalUnits =>
+      products.fold(0, (sum, product) => sum + (product['quantity'] as int));
 
   int get inStockCount => products.where((product) {
-        return product['quantity'] > product['threshold'];
-      }).length;
+    return product['quantity'] > product['threshold'];
+  }).length;
 
   int get lowStockCount => products.where((product) {
-        return product['quantity'] > 0 &&
-            product['quantity'] <= product['threshold'];
-      }).length;
+    return product['quantity'] > 0 &&
+        product['quantity'] <= product['threshold'];
+  }).length;
 
   int get outOfStockCount => products.where((product) {
-        return product['quantity'] == 0;
-      }).length;
+    return product['quantity'] == 0;
+  }).length;
 
   String _getStatus(Map<String, dynamic> product) {
     final int quantity = product['quantity'];
@@ -114,12 +113,10 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
       final category = product['category'].toString().toLowerCase();
       final query = searchQuery.toLowerCase();
 
-      final matchesSearch =
-          name.contains(query) || category.contains(query);
+      final matchesSearch = name.contains(query) || category.contains(query);
 
       final status = _getStatus(product);
-      final matchesFilter =
-          selectedFilter == 'All' || status == selectedFilter;
+      final matchesFilter = selectedFilter == 'All' || status == selectedFilter;
 
       return matchesSearch && matchesFilter;
     }).toList();
@@ -141,121 +138,113 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
         elevation: 0,
         title: const Text(
           'Current Stock Report',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
       ),
       body: isLoading
           ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
+              child: CircularProgressIndicator(color: AppColors.primary),
             )
           : errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: AppColors.error,
+                      size: 45,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 15),
+                    ElevatedButton(
+                      onPressed: _loadProducts,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _loadProducts,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeaderCard(),
+                    const SizedBox(height: 14),
+
+                    const Text(
+                      'Stock Overview',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    _buildSummaryGrid(),
+                    const SizedBox(height: 16),
+
+                    const Text(
+                      'Product Inventory',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    _buildSearchField(),
+                    const SizedBox(height: 10),
+
+                    _buildFilters(),
+                    const SizedBox(height: 12),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: AppColors.error,
-                          size: 45,
+                        const Text(
+                          'Products List',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        const SizedBox(height: 12),
                         Text(
-                          errorMessage!,
-                          textAlign: TextAlign.center,
+                          '${filteredProducts.length} products',
                           style: const TextStyle(
                             color: AppColors.textSecondary,
+                            fontSize: 12,
                           ),
-                        ),
-                        const SizedBox(height: 15),
-                        ElevatedButton(
-                          onPressed: _loadProducts,
-                          child: const Text('Retry'),
                         ),
                       ],
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: _loadProducts,
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildHeaderCard(),
-                        const SizedBox(height: 22),
+                    const SizedBox(height: 13),
 
-                        const Text(
-                          'Stock Overview',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
+                    if (filteredProducts.isEmpty)
+                      _buildEmptyState()
+                    else
+                      ...filteredProducts.map(_buildProductCard),
 
-                        _buildSummaryGrid(),
-                        const SizedBox(height: 25),
-
-                        const Text(
-                          'Product Inventory',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 19,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        _buildSearchField(),
-                        const SizedBox(height: 15),
-
-                        _buildFilters(),
-                        const SizedBox(height: 18),
-
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Products List',
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              '${filteredProducts.length} products',
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 13),
-
-                        if (filteredProducts.isEmpty)
-                          _buildEmptyState()
-                        else
-                          ...filteredProducts.map(_buildProductCard),
-
-                        const SizedBox(height: 15),
-                      ],
-                    ),
-                  ),
+                    const SizedBox(height: 10),
+                  ],
                 ),
+              ),
+            ),
     );
   }
 
@@ -299,7 +288,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
                 Text(
                   'Monitor your available stock and product quantities.',
                   style: TextStyle(
-                    color: AppColors.white.withOpacity(0.8),
+                    color: AppColors.white.withValues(alpha: 0.8),
                     fontSize: 12,
                     height: 1.4,
                   ),
@@ -355,12 +344,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
     );
   }
 
-  Widget _summaryCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _summaryCard(String title, String value, IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -404,10 +388,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
       },
       decoration: InputDecoration(
         hintText: 'Search product or category...',
-        prefixIcon: const Icon(
-          Icons.search,
-          color: AppColors.primary,
-        ),
+        prefixIcon: const Icon(Icons.search, color: AppColors.primary),
         suffixIcon: searchQuery.isNotEmpty
             ? IconButton(
                 onPressed: () {
@@ -431,22 +412,14 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(
-            color: AppColors.primary,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     );
   }
 
   Widget _buildFilters() {
-    final filters = [
-      'All',
-      'In Stock',
-      'Low Stock',
-      'Out of Stock',
-    ];
+    final filters = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -467,16 +440,12 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
               selectedColor: AppColors.primary,
               backgroundColor: AppColors.white,
               labelStyle: TextStyle(
-                color: selected
-                    ? AppColors.white
-                    : AppColors.textSecondary,
+                color: selected ? AppColors.white : AppColors.textSecondary,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
               side: BorderSide(
-                color: selected
-                    ? AppColors.primary
-                    : AppColors.border,
+                color: selected ? AppColors.primary : AppColors.border,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -543,12 +512,9 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.10),
+                  color: statusColor.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -589,10 +555,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 11,
-          ),
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
         ),
         const SizedBox(height: 5),
         Text(

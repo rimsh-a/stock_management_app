@@ -183,7 +183,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(18),
@@ -260,7 +260,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
   Widget _buildStaffList() {
     if (isLoading) {
       return const Padding(
-        padding: EdgeInsets.all(25),
+        padding: EdgeInsets.all(18),
         child: Center(
           child: CircularProgressIndicator(
             color: AppColors.primary,
@@ -271,7 +271,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
 
     if (errorMessage != null) {
       return Padding(
-        padding: const EdgeInsets.all(25),
+        padding: const EdgeInsets.all(18),
         child: Center(
           child: Column(
             children: [
@@ -295,7 +295,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
 
     if (indexes.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.all(25),
+        padding: EdgeInsets.all(18),
         child: Center(
           child: Text(
             'No staff members found.',
@@ -314,7 +314,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
         final isSelected = selectedStaffId == id;
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: const EdgeInsets.only(bottom: 8),
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(14),
@@ -371,7 +371,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
 
   Widget _buildEditForm() {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(18),
@@ -390,7 +390,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             _buildLabel('Full Name'),
             _buildField(
@@ -405,7 +405,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
               },
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             _buildLabel('Phone Number'),
             _buildField(
@@ -424,7 +424,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
               },
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             _buildLabel('Email Address'),
             _buildField(
@@ -446,11 +446,11 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
               },
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             _buildLabel('Staff Role'),
             DropdownButtonFormField<String>(
-              value: selectedRole,
+              initialValue: selectedRole,
               decoration: _inputDecoration(Icons.badge_outlined),
               items: roles.map((role) {
                 return DropdownMenuItem(
@@ -465,7 +465,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
               },
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             _buildLabel('Address'),
             _buildField(
@@ -481,7 +481,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
               },
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
             SizedBox(
               width: double.infinity,
@@ -602,13 +602,13 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
         onRefresh: _loadStaff,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
 
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
 
               const Text(
                 'Select Staff Member',
@@ -628,7 +628,7 @@ class _EditStaffScreenState extends State<EditStaffScreen> {
               _buildStaffList(),
 
               if (selectedStaffId != null) ...[
-                const SizedBox(height: 25),
+                const SizedBox(height: 16),
                 _buildEditForm(),
               ],
             ],

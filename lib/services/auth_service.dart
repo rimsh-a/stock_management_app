@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:math';
 
@@ -15,7 +14,7 @@ class AuthService {
   static String? _currentEmail;
 
   Future get _db async {
-    return await DatabaseHelper.instance.database;
+    return await DatabaseHelper.instance.accountDatabase;
   }
 
   // Generate password hash in background worker
@@ -27,19 +26,12 @@ class AuthService {
   }
 
   // Verify password using background worker
-  Future<bool> _verifyPassword(
-    String password,
-    String storedHash,
-  ) async {
+  Future<bool> _verifyPassword(String password, String storedHash) async {
     debugPrint('VERIFY: Calling worker...');
 
-    final payload = jsonEncode([
-      password,
-      storedHash,
-    ]);
+    final payload = jsonEncode([password, storedHash]);
 
-    final bool result =
-        await IsolateManager.runFunction<bool, String>(
+    final bool result = await IsolateManager.runFunction<bool, String>(
       verifyPasswordHash,
       payload,
       isDebug: true,
@@ -50,20 +42,7 @@ class AuthService {
     return result;
   }
 
-  // Check whether an account exists
-  Future<bool> hasAccount() async {
-    final db = await _db;
-
-    final result = await db.query(
-      DatabaseTables.usersTable,
-      columns: ['id'],
-      limit: 1,
-    );
-
-    return result.isNotEmpty;
-  }
-
-  // Create first owner account
+  // Create an account
   Future<String> createAccount({
     required String email,
     required String password,
@@ -86,11 +65,14 @@ class AuthService {
 
     final existingUsers = await db.query(
       DatabaseTables.usersTable,
+      columns: ['id'],
+      where: 'email = ?',
+      whereArgs: [normalizedEmail],
       limit: 1,
     );
 
     if (existingUsers.isNotEmpty) {
-      throw Exception('An account already exists.');
+      throw Exception('An account with this email already exists.');
     }
 
     final recoveryCode = _generateRecoveryCode();
@@ -104,6 +86,7 @@ class AuthService {
       'passwordHash': passwordHash,
       'recoveryCodeHash': recoveryCodeHash,
       'createdAt': DateTime.now().toIso8601String(),
+      'legacyDataMigrated': 1,
     });
 
     return recoveryCode;
@@ -143,10 +126,7 @@ class AuthService {
     debugPrint('LOGIN STEP 5: Password hash retrieved');
     debugPrint('LOGIN STEP 6: Starting password verification worker');
 
-    final isPasswordCorrect = await _verifyPassword(
-      password,
-      storedHash,
-    );
+    final isPasswordCorrect = await _verifyPassword(password, storedHash);
 
     debugPrint('LOGIN STEP 7: Password verification completed');
 
@@ -157,16 +137,17 @@ class AuthService {
 
     debugPrint('LOGIN STEP 8: Password correct');
 
+    await DatabaseHelper.instance.activateUser(
+      (result.first['id'] as num).toInt(),
+    );
+
     _sessionActive = true;
     _currentEmail = normalizedEmail;
 
     final prefs = await SharedPreferences.getInstance();
 
     if (rememberMe) {
-      await prefs.setString(
-        'authRememberedEmail',
-        normalizedEmail,
-      );
+      await prefs.setString('authRememberedEmail', normalizedEmail);
     } else {
       await prefs.remove('authRememberedEmail');
     }
@@ -201,6 +182,9 @@ class AuthService {
     );
 
     if (result.isNotEmpty) {
+      await DatabaseHelper.instance.activateUser(
+        (result.first['id'] as num).toInt(),
+      );
       _sessionActive = true;
       _currentEmail = rememberedEmail;
 
@@ -227,6 +211,7 @@ class AuthService {
   Future<void> logout() async {
     _sessionActive = false;
     _currentEmail = null;
+    await DatabaseHelper.instance.deactivateUser();
 
     final prefs = await SharedPreferences.getInstance();
 

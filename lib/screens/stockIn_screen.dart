@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
@@ -13,7 +12,6 @@ class StockInScreen extends StatefulWidget {
 
 class _StockInScreenState extends State<StockInScreen> {
   final _formKey = GlobalKey<FormState>();
-
   final StockServices stockServices = StockServices();
 
   final TextEditingController quantityController = TextEditingController();
@@ -37,26 +35,30 @@ class _StockInScreenState extends State<StockInScreen> {
         return product;
       }
     }
-
     return null;
   }
 
-  int get currentQuantity {
-    return selectedProduct?['quantity'] as int? ?? 0;
-  }
+  // Products quantity represents Godown stock.
+  int get godownQuantity =>
+      (selectedProduct?['quantity'] as num?)?.toInt() ?? 0;
 
-  int get incomingQuantity {
-    return int.tryParse(quantityController.text.trim()) ?? 0;
-  }
+  // Shop stock is stored separately in shopQuantity.
+  int get shopQuantity =>
+      (selectedProduct?['shopQuantity'] as num?)?.toInt() ?? 0;
 
-  int get newAvailableStock => currentQuantity + incomingQuantity;
+  int get transferQuantity => int.tryParse(quantityController.text.trim()) ?? 0;
+
+  // Stock In transfers stock FROM Godown TO Shop.
+  int get remainingGodownStock => godownQuantity - transferQuantity;
+
+  int get updatedShopStock => shopQuantity + transferQuantity;
 
   int get totalEntries => stockInEntries.length;
 
   int get totalUnits {
     return stockInEntries.fold<int>(
       0,
-      (sum, entry) => sum + (entry['quantity'] as int),
+      (sum, entry) => sum + ((entry['quantity'] as num?)?.toInt() ?? 0),
     );
   }
 
@@ -92,10 +94,7 @@ class _StockInScreenState extends State<StockInScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        isLoading = false;
-      });
-
+      setState(() => isLoading = false);
       _showMessage('Unable to load data: $e', isError: true);
     }
   }
@@ -104,27 +103,30 @@ class _StockInScreenState extends State<StockInScreen> {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: selectedDate,
-      firstDate: DateTime(2020),
+      firstDate: DateTime.now(),
       lastDate: DateTime(2100),
     );
 
-    if (picked != null) {
-      setState(() {
-        selectedDate = picked;
-      });
+    if (picked != null && mounted) {
+      setState(() => selectedDate = picked);
     }
   }
 
   Future<void> _saveStockIn() async {
     if (!_formKey.currentState!.validate()) return;
-
     if (selectedProductId == null) return;
 
     final quantity = int.parse(quantityController.text.trim());
 
-    setState(() {
-      isSaving = true;
-    });
+    if (quantity > godownQuantity) {
+      _showMessage(
+        'Stock In quantity cannot exceed Warehouse stock ($godownQuantity)!',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => isSaving = true);
 
     try {
       await stockServices.addStockIn(
@@ -150,21 +152,12 @@ class _StockInScreenState extends State<StockInScreen> {
       await _loadData();
 
       if (!mounted) return;
-
-      _showMessage(
-        'Stock In entry saved successfully!',
-      );
+      _showMessage('Stock transferred to Shop successfully!');
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        isSaving = false;
-      });
-
-      _showMessage(
-        'Unable to save Stock In: $e',
-        isError: true,
-      );
+      setState(() => isSaving = false);
+      _showMessage('Unable to save Stock In: $e', isError: true);
     }
   }
 
@@ -182,12 +175,13 @@ class _StockInScreenState extends State<StockInScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
         elevation: 0,
         title: const Text(
           'Stock In',
           style: TextStyle(
-            color: AppColors.textPrimary,
+            color: AppColors.white,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -195,24 +189,22 @@ class _StockInScreenState extends State<StockInScreen> {
       ),
       body: isLoading
           ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
+              child: CircularProgressIndicator(color: AppColors.primary),
             )
           : RefreshIndicator(
               onRefresh: _loadData,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildHeader(),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 16),
                     _buildSummary(),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 16),
                     _buildStockForm(),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 20),
                     _buildRecentEntries(),
                   ],
                 ),
@@ -246,7 +238,7 @@ class _StockInScreenState extends State<StockInScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Add New Stock',
+                  'Transfer Stock to Shop',
                   style: TextStyle(
                     color: AppColors.primary,
                     fontSize: 18,
@@ -255,7 +247,7 @@ class _StockInScreenState extends State<StockInScreen> {
                 ),
                 SizedBox(height: 5),
                 Text(
-                  'Record incoming product quantity',
+                  'Move available products from Godown to Shop',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -282,7 +274,7 @@ class _StockInScreenState extends State<StockInScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: _summaryCard(
-            'Units Added',
+            'Units Transferred',
             totalUnits.toString(),
             Icons.add_box_outlined,
           ),
@@ -332,7 +324,7 @@ class _StockInScreenState extends State<StockInScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Stock Information',
+            'Stock Transfer Information',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -343,7 +335,7 @@ class _StockInScreenState extends State<StockInScreen> {
 
           _buildLabel('Select Product'),
           DropdownButtonFormField<int>(
-            value: selectedProductId,
+            initialValue: selectedProductId,
             isExpanded: true,
             decoration: _inputDecoration(
               hint: 'Choose a product',
@@ -358,34 +350,38 @@ class _StockInScreenState extends State<StockInScreen> {
             onChanged: (value) {
               setState(() {
                 selectedProductId = value;
+                quantityController.clear();
               });
             },
             validator: (value) {
-              if (value == null) {
-                return 'Please select a product';
-              }
+              if (value == null) return 'Please select a product';
               return null;
             },
           ),
 
           if (selectedProductId != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 15),
             _buildQuantityPreview(
-              'Current Available Stock',
-              currentQuantity,
+              'Available in Warehouse',
+              godownQuantity,
               AppColors.primary,
+            ),
+            const SizedBox(height: 10),
+            _buildQuantityPreview(
+              'Current Shop Stock',
+              shopQuantity,
+              AppColors.secondary,
             ),
           ],
 
           const SizedBox(height: 20),
-
           _buildLabel('Stock In Quantity'),
           TextFormField(
             controller: quantityController,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
             decoration: _inputDecoration(
-              hint: 'Enter quantity',
+              hint: 'Enter quantity to transfer',
               icon: Icons.add_box_outlined,
             ),
             validator: (value) {
@@ -399,21 +395,30 @@ class _StockInScreenState extends State<StockInScreen> {
                 return 'Enter a valid quantity greater than 0';
               }
 
+              if (selectedProductId != null && quantity > godownQuantity) {
+                return 'Only $godownQuantity units available in Warehouse';
+              }
+
               return null;
             },
           ),
 
-          if (selectedProductId != null && incomingQuantity > 0) ...[
+          if (selectedProductId != null && transferQuantity > 0) ...[
             const SizedBox(height: 12),
             _buildQuantityPreview(
-              'New Available Stock',
-              newAvailableStock,
-              AppColors.success,
+              'Remaining Warehouse Stock',
+              remainingGodownStock,
+              AppColors.error,
+            ),
+            const SizedBox(height: 10),
+            _buildQuantityPreview(
+              'Updated Shop Stock',
+              updatedShopStock,
+              AppColors.primary,
             ),
           ],
 
           const SizedBox(height: 20),
-
           _buildLabel('Stock In Date'),
           InkWell(
             onTap: _selectDate,
@@ -435,7 +440,6 @@ class _StockInScreenState extends State<StockInScreen> {
           ),
 
           const SizedBox(height: 20),
-
           _buildLabel('Supplier Name (Optional)'),
           TextFormField(
             controller: supplierController,
@@ -446,7 +450,6 @@ class _StockInScreenState extends State<StockInScreen> {
           ),
 
           const SizedBox(height: 20),
-
           _buildLabel('Notes (Optional)'),
           TextFormField(
             controller: notesController,
@@ -458,7 +461,6 @@ class _StockInScreenState extends State<StockInScreen> {
           ),
 
           const SizedBox(height: 30),
-
           SizedBox(
             width: double.infinity,
             height: 53,
@@ -473,10 +475,7 @@ class _StockInScreenState extends State<StockInScreen> {
                         color: AppColors.white,
                       ),
                     )
-                  : const Icon(
-                      Icons.save_outlined,
-                      color: AppColors.white,
-                    ),
+                  : const Icon(Icons.save_outlined, color: AppColors.white),
               label: Text(
                 isSaving ? 'Saving...' : 'Save Stock In',
                 style: const TextStyle(
@@ -500,11 +499,7 @@ class _StockInScreenState extends State<StockInScreen> {
     );
   }
 
-  Widget _buildQuantityPreview(
-    String title,
-    int quantity,
-    Color color,
-  ) {
+  Widget _buildQuantityPreview(String title, int quantity, Color color) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
@@ -550,7 +545,6 @@ class _StockInScreenState extends State<StockInScreen> {
           ),
         ),
         const SizedBox(height: 15),
-
         if (stockInEntries.isEmpty)
           Container(
             width: double.infinity,
@@ -588,7 +582,10 @@ class _StockInScreenState extends State<StockInScreen> {
             if (reason.contains('Supplier: ')) {
               supplier = reason
                   .split(' | ')
-                  .firstWhere((part) => part.startsWith('Supplier: '))
+                  .firstWhere(
+                    (part) => part.startsWith('Supplier: '),
+                    orElse: () => 'Supplier: Not specified',
+                  )
                   .replaceFirst('Supplier: ', '');
             }
 
@@ -604,10 +601,7 @@ class _StockInScreenState extends State<StockInScreen> {
                 children: [
                   const CircleAvatar(
                     backgroundColor: AppColors.warmSand,
-                    child: Icon(
-                      Icons.arrow_downward,
-                      color: AppColors.primary,
-                    ),
+                    child: Icon(Icons.arrow_downward, color: AppColors.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -640,7 +634,7 @@ class _StockInScreenState extends State<StockInScreen> {
                     ),
                   ),
                   Text(
-                    '+${entry['quantity']}',
+                    '${entry['quantity']}',
                     style: const TextStyle(
                       color: AppColors.success,
                       fontSize: 17,
@@ -676,16 +670,10 @@ class _StockInScreenState extends State<StockInScreen> {
     return InputDecoration(
       hintText: hint,
       prefixIcon: Icon(icon, color: AppColors.primary),
-      hintStyle: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 14,
-      ),
+      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
       filled: true,
       fillColor: AppColors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.border),
@@ -696,10 +684,7 @@ class _StockInScreenState extends State<StockInScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }

@@ -203,7 +203,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: const BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.only(
@@ -230,7 +230,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
               fontSize: 13,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Row(
             children: [
               const Icon(
@@ -258,7 +258,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
 
   Widget _buildSearchField() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
       child: TextField(
         controller: _searchController,
         onChanged: (value) {
@@ -330,7 +330,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
       itemCount: staff.length,
       itemBuilder: (context, index) {
         return _buildStaffCard(staff[index]);
@@ -350,7 +350,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
     final newRole = (staff['newRole'] ?? currentRole).toString();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
@@ -364,7 +364,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -414,7 +414,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             const Divider(color: AppColors.border),
             const SizedBox(height: 10),
             const Text(
@@ -453,7 +453,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             const Text(
               'Assign New Role',
               style: TextStyle(
@@ -464,7 +464,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: newRole,
+              initialValue: newRole,
               isExpanded: true,
               decoration: InputDecoration(
                 prefixIcon: const Icon(
@@ -528,7 +528,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: AppColors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -558,7 +558,7 @@ class _AssignStaffRoleScreenState extends State<AssignStaffRoleScreen> {
   }) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(25),
+        padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

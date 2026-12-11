@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
 import '../database/database_helper.dart';
 import '../database/database_tables.dart';
 import '../services/auth_service.dart';
+import 'account_setup_screen.dart';
 import 'login_screen.dart';
 import 'setting/store_information_screen.dart';
 
@@ -19,6 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String ownerName = 'Loading...';
   String email = 'Loading...';
   String phone = 'Loading...';
+  String currentAccountEmail = 'Loading...';
 
   bool isLoading = true;
   bool _isLoggingOut = false;
@@ -41,6 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
+      final signedInEmail = await _authService.getCurrentEmail();
       final db = await DatabaseHelper.instance.database;
 
       final result = await db.query(
@@ -58,6 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ownerName = _getValue(store['ownerName']);
           email = _getValue(store['email']);
           phone = _getValue(store['phone']);
+          currentAccountEmail = signedInEmail ?? 'Account not identified';
           isLoading = false;
         });
       } else {
@@ -67,6 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ownerName = 'Not added yet';
           email = 'Not added yet';
           phone = 'Not added yet';
+          currentAccountEmail = signedInEmail ?? 'Account not identified';
           isLoading = false;
         });
       }
@@ -91,14 +95,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _editProfile() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const StoreInformationScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const StoreInformationScreen()),
     );
 
     if (mounted) {
       await _loadProfileData();
     }
+  }
+
+  Future<void> _addAccount() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AccountSetupScreen()),
+    );
   }
 
   // Logout confirmation and functionality
@@ -119,10 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           content: const Text(
             'Are you sure you want to logout from your account?',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 14,
-            ),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
           ),
           actions: [
             TextButton(
@@ -131,9 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
               child: const Text(
                 'Cancel',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(color: AppColors.textSecondary),
               ),
             ),
             ElevatedButton(
@@ -166,9 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // Navigate to Login and remove previous screens.
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (context) => const LoginScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
         (route) => false,
       );
     } catch (e) {
@@ -203,21 +205,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         centerTitle: false,
-        
       ),
       body: RefreshIndicator(
         onRefresh: _loadProfileData,
         color: AppColors.primary,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (errorMessage != null)
                 Container(
                   width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 15),
+                  margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.error.withValues(alpha: 0.08),
@@ -264,7 +265,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 18),
+
+              _buildCurrentAccountCard(),
+
+              const SizedBox(height: 18),
 
               // Personal Information
               const Text(
@@ -275,7 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 10),
 
               _buildInfoTile(
                 icon: Icons.person_outline,
@@ -293,7 +298,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 value: isLoading ? 'Loading...' : phone,
               ),
 
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
 
               // Account Settings
               const Text(
@@ -321,8 +326,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   );
                 },
               ),
+              _buildActionTile(
+                icon: Icons.person_add_alt_1_outlined,
+                title: 'Add Another Account',
+                subtitle: 'Create a separate account and inventory',
+                onTap: _addAccount,
+              ),
 
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
 
               // App Information
               const Text(
@@ -337,12 +348,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               _buildActionTile(
                 icon: Icons.inventory_2_outlined,
-                title: 'Stock Management System',
+                title: 'StockEase',
                 subtitle: 'Version 1.0.0',
                 onTap: () {},
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 18),
 
               // Logout Button
               SizedBox(
@@ -359,10 +370,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             color: AppColors.white,
                           ),
                         )
-                      : const Icon(
-                          Icons.logout,
-                          color: AppColors.white,
-                        ),
+                      : const Icon(Icons.logout, color: AppColors.white),
                   label: Text(
                     _isLoggingOut ? 'Logging out...' : 'Logout',
                     style: const TextStyle(
@@ -381,10 +389,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCurrentAccountCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            height: 42,
+            width: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.account_circle_outlined,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Currently signed in',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  currentAccountEmail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.check_circle, color: AppColors.success, size: 20),
+        ],
       ),
     );
   }
@@ -395,8 +459,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String value,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(12),
@@ -468,9 +532,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ? null
                   : Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                      ),
+                      style: const TextStyle(color: AppColors.textSecondary),
                     ),
               trailing: const Icon(
                 Icons.arrow_forward_ios,
@@ -485,8 +547,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }

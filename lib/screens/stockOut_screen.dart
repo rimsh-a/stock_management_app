@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
@@ -36,28 +35,23 @@ class _StockOutScreenState extends State<StockOutScreen> {
         return product;
       }
     }
-
     return null;
   }
 
-  int get availableStock {
-    return selectedProduct?['quantity'] as int? ?? 0;
-  }
+  // Stock Out must use Shop stock, not Godown stock.
+  int get availableStock =>
+      (selectedProduct?['shopQuantity'] as num?)?.toInt() ?? 0;
 
-  int get outgoingQuantity {
-    return int.tryParse(quantityController.text.trim()) ?? 0;
-  }
+  int get outgoingQuantity => int.tryParse(quantityController.text.trim()) ?? 0;
 
-  int get remainingStock {
-    return availableStock - outgoingQuantity;
-  }
+  int get remainingStock => availableStock - outgoingQuantity;
 
   int get totalEntries => stockOutEntries.length;
 
   int get totalUnits {
     return stockOutEntries.fold<int>(
       0,
-      (sum, entry) => sum + (entry['quantity'] as int),
+      (sum, entry) => sum + ((entry['quantity'] as num?)?.toInt() ?? 0),
     );
   }
 
@@ -93,10 +87,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        isLoading = false;
-      });
-
+      setState(() => isLoading = false);
       _showMessage('Unable to load data: $e', isError: true);
     }
   }
@@ -105,35 +96,30 @@ class _StockOutScreenState extends State<StockOutScreen> {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: selectedDate,
-      firstDate: DateTime(2020),
+      firstDate: DateTime.now(),
       lastDate: DateTime(2100),
     );
 
-    if (picked != null) {
-      setState(() {
-        selectedDate = picked;
-      });
+    if (picked != null && mounted) {
+      setState(() => selectedDate = picked);
     }
   }
 
   Future<void> _saveStockOut() async {
     if (!_formKey.currentState!.validate()) return;
-
     if (selectedProductId == null) return;
 
     final quantity = int.parse(quantityController.text.trim());
 
     if (quantity > availableStock) {
       _showMessage(
-        'Stock Out quantity exceeds available stock!',
+        'Stock Out quantity exceeds available Shop stock ($availableStock)!',
         isError: true,
       );
       return;
     }
 
-    setState(() {
-      isSaving = true;
-    });
+    setState(() => isSaving = true);
 
     try {
       await stockServices.addStockOut(
@@ -159,15 +145,11 @@ class _StockOutScreenState extends State<StockOutScreen> {
       await _loadData();
 
       if (!mounted) return;
-
       _showMessage('Stock Out entry saved successfully!');
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        isSaving = false;
-      });
-
+      setState(() => isSaving = false);
       _showMessage('Unable to save Stock Out: $e', isError: true);
     }
   }
@@ -186,12 +168,13 @@ class _StockOutScreenState extends State<StockOutScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
         elevation: 0,
         title: const Text(
           'Stock Out',
           style: TextStyle(
-            color: AppColors.textPrimary,
+            color: AppColors.white,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -199,24 +182,22 @@ class _StockOutScreenState extends State<StockOutScreen> {
       ),
       body: isLoading
           ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
+              child: CircularProgressIndicator(color: AppColors.primary),
             )
           : RefreshIndicator(
               onRefresh: _loadData,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildHeader(),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 16),
                     _buildSummary(),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 16),
                     _buildStockOutForm(),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 20),
                     _buildRecentEntries(),
                   ],
                 ),
@@ -250,7 +231,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Remove Stock',
+                  'Remove Stock from Shop',
                   style: TextStyle(
                     color: AppColors.primary,
                     fontSize: 18,
@@ -259,7 +240,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
                 ),
                 SizedBox(height: 5),
                 Text(
-                  'Record outgoing product quantity',
+                  'Record products sold or issued from Shop',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -347,7 +328,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
 
           _buildLabel('Select Product'),
           DropdownButtonFormField<int>(
-            value: selectedProductId,
+            initialValue: selectedProductId,
             isExpanded: true,
             decoration: _inputDecoration(
               hint: 'Choose a product',
@@ -362,26 +343,25 @@ class _StockOutScreenState extends State<StockOutScreen> {
             onChanged: (value) {
               setState(() {
                 selectedProductId = value;
+                quantityController.clear();
               });
             },
             validator: (value) {
-              if (value == null) {
-                return 'Please select a product';
-              }
+              if (value == null) return 'Please select a product';
               return null;
             },
           ),
 
+          if (selectedProductId != null) ...[
+            const SizedBox(height: 15),
+            _buildQuantityPreview(
+              'Available Shop Stock',
+              availableStock,
+              availableStock > 0 ? AppColors.primary : AppColors.error,
+            ),
+          ],
+
           const SizedBox(height: 20),
-
-          _buildQuantityPreview(
-            'Available Stock',
-            availableStock,
-            availableStock > 0 ? AppColors.primary : AppColors.error,
-          ),
-
-          const SizedBox(height: 20),
-
           _buildLabel('Stock Out Quantity'),
           TextFormField(
             controller: quantityController,
@@ -402,9 +382,8 @@ class _StockOutScreenState extends State<StockOutScreen> {
                 return 'Enter a valid quantity greater than 0';
               }
 
-              if (selectedProductId != null &&
-                  quantity > availableStock) {
-                return 'Quantity cannot exceed available stock ($availableStock)';
+              if (selectedProductId != null && quantity > availableStock) {
+                return 'Quantity cannot exceed Shop stock ($availableStock)';
               }
 
               return null;
@@ -414,14 +393,13 @@ class _StockOutScreenState extends State<StockOutScreen> {
           if (selectedProductId != null && outgoingQuantity > 0) ...[
             const SizedBox(height: 12),
             _buildQuantityPreview(
-              'Remaining Stock',
+              'Remaining Shop Stock',
               remainingStock,
-              remainingStock > 0 ? AppColors.success : AppColors.error,
+              AppColors.error,
             ),
           ],
 
           const SizedBox(height: 20),
-
           _buildLabel('Stock Out Date'),
           InkWell(
             onTap: _selectDate,
@@ -443,7 +421,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
           ),
 
           const SizedBox(height: 20),
-
           _buildLabel('Issued To (Optional)'),
           TextFormField(
             controller: issuedToController,
@@ -454,7 +431,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
           ),
 
           const SizedBox(height: 20),
-
           _buildLabel('Additional Notes (Optional)'),
           TextFormField(
             controller: notesController,
@@ -466,7 +442,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
           ),
 
           const SizedBox(height: 30),
-
           SizedBox(
             width: double.infinity,
             height: 53,
@@ -481,10 +456,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
                         color: AppColors.white,
                       ),
                     )
-                  : const Icon(
-                      Icons.save_outlined,
-                      color: AppColors.white,
-                    ),
+                  : const Icon(Icons.save_outlined, color: AppColors.white),
               label: Text(
                 isSaving ? 'Saving...' : 'Save Stock Out',
                 style: const TextStyle(
@@ -508,23 +480,14 @@ class _StockOutScreenState extends State<StockOutScreen> {
     );
   }
 
-  Widget _buildQuantityPreview(
-    String title,
-    int quantity,
-    Color color,
-  ) {
+  Widget _buildQuantityPreview(String title, int quantity, Color color) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 13,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: color.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -563,7 +526,6 @@ class _StockOutScreenState extends State<StockOutScreen> {
           ),
         ),
         const SizedBox(height: 15),
-
         if (stockOutEntries.isEmpty)
           Container(
             width: double.infinity,
@@ -608,10 +570,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
                 children: [
                   const CircleAvatar(
                     backgroundColor: AppColors.warmSand,
-                    child: Icon(
-                      Icons.arrow_upward,
-                      color: AppColors.accent,
-                    ),
+                    child: Icon(Icons.arrow_upward, color: AppColors.accent),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -644,7 +603,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
                     ),
                   ),
                   Text(
-                    '-${entry['quantity']}',
+                    '${entry['quantity']}',
                     style: const TextStyle(
                       color: AppColors.error,
                       fontSize: 17,
@@ -680,16 +639,10 @@ class _StockOutScreenState extends State<StockOutScreen> {
     return InputDecoration(
       hintText: hint,
       prefixIcon: Icon(icon, color: AppColors.primary),
-      hintStyle: const TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: 14,
-      ),
+      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
       filled: true,
       fillColor: AppColors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.border),
@@ -700,10 +653,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }

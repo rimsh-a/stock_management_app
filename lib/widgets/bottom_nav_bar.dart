@@ -33,17 +33,17 @@ class BottomNavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Container(
-        height: 72,
-        margin: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+        height: 60,
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         decoration: BoxDecoration(
           color: AppColors.primary,
           borderRadius: BorderRadius.circular(25),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withOpacity(0.22),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+              color: AppColors.primary.withValues(alpha: 0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -73,7 +73,7 @@ class BottomNavBar extends StatelessWidget {
                         size: 22,
                         color: isSelected ? AppColors.primary : AppColors.white,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         labels[index],
                         maxLines: 1,

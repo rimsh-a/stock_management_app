@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
@@ -12,37 +11,132 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
 
+  static Database? _accountDatabase;
   static Database? _database;
+  static int? _activeUserId;
+
+  static const List<String> _userDataTables = [
+    DatabaseTables.categoriesTable,
+    DatabaseTables.productsTable,
+    DatabaseTables.staffTable,
+    DatabaseTables.stockMovementsTable,
+    DatabaseTables.permissionsTable,
+    DatabaseTables.storeTable,
+  ];
+
+  Future<Database> get accountDatabase async {
+    _accountDatabase ??= await _openDatabase(DatabaseTables.databaseName);
+    return _accountDatabase!;
+  }
 
   Future<Database> get database async {
-    if (_database != null) {
-      return _database!;
+    final userId = _activeUserId;
+    if (userId == null) {
+      throw StateError('No account is active.');
     }
 
-    _database = await _initializeDatabase();
+    _database ??= await _openDatabase('stock_management_user_$userId.db');
     return _database!;
   }
 
-  Future<Database> _initializeDatabase() async {
+  Future<void> activateUser(int userId) async {
+    if (userId <= 0) {
+      throw ArgumentError.value(userId, 'userId', 'Must be positive.');
+    }
+
+    if (_activeUserId == userId && _database != null) return;
+
+    await _database?.close();
+    _database = null;
+    _activeUserId = userId;
+
+    try {
+      final accountDb = await accountDatabase;
+      final userDb = await database;
+      final accounts = await accountDb.query(
+        DatabaseTables.usersTable,
+        columns: ['legacyDataMigrated'],
+        where: 'id = ?',
+        whereArgs: [userId],
+        limit: 1,
+      );
+
+      if (accounts.isEmpty) {
+        throw StateError('Account not found while opening its data.');
+      }
+      final oldProducts = await accountDb.rawQuery(
+  'SELECT COUNT(*) AS total FROM products',
+);
+
+final newProducts = await userDb.rawQuery(
+  'SELECT COUNT(*) AS total FROM products',
+);
+
+debugPrint('========== DATABASE CHECK ==========');
+debugPrint('Active User ID: $userId');
+debugPrint('Migration Flag: ${accounts.first['legacyDataMigrated']}');
+debugPrint('Old Database Products: ${oldProducts.first['total']}');
+debugPrint('New Database Products: ${newProducts.first['total']}');
+debugPrint('====================================');
+
+      final migrationComplete =
+          (accounts.first['legacyDataMigrated'] as num?)?.toInt() ?? 0;
+      if (migrationComplete == 0) {
+        await _migrateLegacyData(accountDb, userDb);
+        await accountDb.update(
+          DatabaseTables.usersTable,
+          {'legacyDataMigrated': 1},
+          where: 'id = ?',
+          whereArgs: [userId],
+        );
+      }
+    } catch (_) {
+      await _database?.close();
+      _database = null;
+      _activeUserId = null;
+      rethrow;
+    }
+  }
+
+  Future<void> deactivateUser() async {
+    await _database?.close();
+    _database = null;
+    _activeUserId = null;
+  }
+  
+
+  Future<void> _migrateLegacyData(Database source, Database destination) async {
+    await destination.transaction((transaction) async {
+      for (final table in _userDataTables) {
+        final rows = await source.query(table);
+        for (final row in rows) {
+          await transaction.insert(
+            table,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+    });
+  }
+
+  Future<Database> _openDatabase(String databaseName) async {
     String databasePath;
 
     if (kIsWeb) {
-      // Chrome Web database initialization
       databaseFactory = databaseFactoryFfiWeb;
-      databasePath = DatabaseTables.databaseName;
+      databasePath = databaseName;
     } else if (defaultTargetPlatform == TargetPlatform.windows) {
-      // Windows Desktop database initialization
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
 
       final directory = await getApplicationSupportDirectory();
 
-      databasePath = join(directory.path, DatabaseTables.databaseName);
+      databasePath = join(directory.path, databaseName);
     } else if (defaultTargetPlatform == TargetPlatform.android) {
-      // Android database initialization
       final databasesPath = await getDatabasesPath();
 
-      databasePath = join(databasesPath, DatabaseTables.databaseName);
+      databasePath = join(databasesPath, databaseName);
     } else {
       throw UnsupportedError(
         'This database supports Chrome, Windows and Android only.',
@@ -57,7 +151,7 @@ class DatabaseHelper {
     );
   }
 
-  // Create all tables for a new installation
+  // Create all tables for a new installation.
   Future<void> _onCreate(Database db, int version) async {
     await db.execute(DatabaseTables.createProductsTable);
     await db.execute(DatabaseTables.createCategoriesTable);
@@ -70,12 +164,28 @@ class DatabaseHelper {
     debugPrint('Database tables created successfully!');
   }
 
-  // Upgrade existing database without deleting old data
+  // Upgrade existing database without deleting old data.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await db.execute(DatabaseTables.createUsersTable);
 
       debugPrint('Authentication table created successfully!');
+    }
+
+    if (oldVersion < 3) {
+      await db.execute('''
+        ALTER TABLE ${DatabaseTables.productsTable}
+        ADD COLUMN shopQuantity INTEGER NOT NULL DEFAULT 0
+      ''');
+
+      debugPrint('Shop stock column added successfully!');
+    }
+
+    if (oldVersion >= 2 && oldVersion < 4) {
+      await db.execute('''
+        ALTER TABLE ${DatabaseTables.usersTable}
+        ADD COLUMN legacyDataMigrated INTEGER NOT NULL DEFAULT 0
+      ''');
     }
   }
 
@@ -84,5 +194,10 @@ class DatabaseHelper {
       await _database!.close();
       _database = null;
     }
+    if (_accountDatabase != null) {
+      await _accountDatabase!.close();
+      _accountDatabase = null;
+    }
+    _activeUserId = null;
   }
 }
