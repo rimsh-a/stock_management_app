@@ -65,19 +65,19 @@ class DatabaseHelper {
         throw StateError('Account not found while opening its data.');
       }
       final oldProducts = await accountDb.rawQuery(
-  'SELECT COUNT(*) AS total FROM products',
-);
+        'SELECT COUNT(*) AS total FROM products',
+      );
 
-final newProducts = await userDb.rawQuery(
-  'SELECT COUNT(*) AS total FROM products',
-);
+      final newProducts = await userDb.rawQuery(
+        'SELECT COUNT(*) AS total FROM products',
+      );
 
-debugPrint('========== DATABASE CHECK ==========');
-debugPrint('Active User ID: $userId');
-debugPrint('Migration Flag: ${accounts.first['legacyDataMigrated']}');
-debugPrint('Old Database Products: ${oldProducts.first['total']}');
-debugPrint('New Database Products: ${newProducts.first['total']}');
-debugPrint('====================================');
+      debugPrint('========== DATABASE CHECK ==========');
+      debugPrint('Active User ID: $userId');
+      debugPrint('Migration Flag: ${accounts.first['legacyDataMigrated']}');
+      debugPrint('Old Database Products: ${oldProducts.first['total']}');
+      debugPrint('New Database Products: ${newProducts.first['total']}');
+      debugPrint('====================================');
 
       final migrationComplete =
           (accounts.first['legacyDataMigrated'] as num?)?.toInt() ?? 0;
@@ -103,7 +103,6 @@ debugPrint('====================================');
     _database = null;
     _activeUserId = null;
   }
-  
 
   Future<void> _migrateLegacyData(Database source, Database destination) async {
     await destination.transaction((transaction) async {
@@ -153,8 +152,8 @@ debugPrint('====================================');
 
   // Create all tables for a new installation.
   Future<void> _onCreate(Database db, int version) async {
-    await db.execute(DatabaseTables.createProductsTable);
     await db.execute(DatabaseTables.createCategoriesTable);
+    await db.execute(DatabaseTables.createProductsTable);
     await db.execute(DatabaseTables.createStaffTable);
     await db.execute(DatabaseTables.createStockMovementsTable);
     await db.execute(DatabaseTables.createPermissionsTable);
@@ -185,6 +184,43 @@ debugPrint('====================================');
       await db.execute('''
         ALTER TABLE ${DatabaseTables.usersTable}
         ADD COLUMN legacyDataMigrated INTEGER NOT NULL DEFAULT 0
+      ''');
+    }
+
+    if (oldVersion < 5) {
+      await db.execute('''
+        ALTER TABLE ${DatabaseTables.productsTable}
+        ADD COLUMN categoryId INTEGER REFERENCES ${DatabaseTables.categoriesTable} (id)
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DatabaseTables.productsTable}
+        ADD COLUMN unit TEXT NOT NULL DEFAULT 'pcs'
+      ''');
+      await db.execute('''
+        INSERT OR IGNORE INTO ${DatabaseTables.categoriesTable} (name)
+        SELECT DISTINCT TRIM(category)
+        FROM ${DatabaseTables.productsTable}
+        WHERE category IS NOT NULL AND TRIM(category) != ''
+      ''');
+      await db.execute('''
+        INSERT OR IGNORE INTO ${DatabaseTables.categoriesTable} (name)
+        SELECT 'Uncategorized'
+        FROM ${DatabaseTables.productsTable}
+        WHERE category IS NULL OR TRIM(category) = ''
+        LIMIT 1
+      ''');
+      await db.execute('''
+        UPDATE ${DatabaseTables.productsTable}
+        SET categoryId = (
+          SELECT id
+          FROM ${DatabaseTables.categoriesTable}
+          WHERE name = CASE
+            WHEN TRIM(${DatabaseTables.productsTable}.category) = ''
+              THEN 'Uncategorized'
+            ELSE TRIM(${DatabaseTables.productsTable}.category)
+          END
+        )
+        WHERE categoryId IS NULL
       ''');
     }
   }

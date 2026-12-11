@@ -263,9 +263,53 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           final records = data[table] as List;
 
           for (final record in records) {
+            final values = Map<String, Object?>.from(record as Map);
+            if (table == DatabaseTables.productsTable) {
+              values['unit'] =
+                  values['unit']?.toString().trim().isNotEmpty == true
+                  ? values['unit']
+                  : 'pcs';
+
+              if (values['categoryId'] == null) {
+                final categoryName = values['category']?.toString().trim();
+                if (categoryName == null || categoryName.isEmpty) {
+                  throw const FormatException(
+                    'Backup product is missing its category.',
+                  );
+                }
+                var matchingCategories = await transaction.query(
+                  DatabaseTables.categoriesTable,
+                  columns: ['id'],
+                  where: 'name = ?',
+                  whereArgs: [categoryName],
+                  limit: 1,
+                );
+                if (matchingCategories.isEmpty) {
+                  final categoryId = await transaction.insert(
+                    DatabaseTables.categoriesTable,
+                    {'name': categoryName},
+                    conflictAlgorithm: ConflictAlgorithm.ignore,
+                  );
+                  matchingCategories = await transaction.query(
+                    DatabaseTables.categoriesTable,
+                    columns: ['id'],
+                    where: 'name = ?',
+                    whereArgs: [categoryName],
+                    limit: 1,
+                  );
+                  if (matchingCategories.isEmpty) {
+                    throw StateError(
+                      'Unable to restore category "$categoryName" ($categoryId).',
+                    );
+                  }
+                }
+                values['categoryId'] = matchingCategories.first['id'];
+              }
+            }
+
             await transaction.insert(
               table,
-              Map<String, Object?>.from(record as Map),
+              values,
               conflictAlgorithm: ConflictAlgorithm.replace,
             );
           }

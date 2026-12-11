@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
@@ -11,18 +10,28 @@ class StockServices {
 
   // REMOVE OLD DEFAULT PRODUCTS
 
- 
-
-
   // GET ALL PRODUCTS
 
   Future<List<Map<String, dynamic>>> getProducts() async {
     final db = await _db;
 
-    return await db.query(
-      DatabaseTables.productsTable,
-      orderBy: 'id DESC',
-    );
+    final rows = await db.rawQuery('''
+      SELECT products.*, categories.name AS categoryName
+      FROM ${DatabaseTables.productsTable} AS products
+      LEFT JOIN ${DatabaseTables.categoriesTable} AS categories
+        ON categories.id = products.categoryId
+      ORDER BY products.id DESC
+    ''');
+
+    return rows
+        .map(
+          (product) => {
+            ...product,
+            'category': product['categoryName'] ?? product['category'],
+            'unit': product['unit'] ?? 'pcs',
+          },
+        )
+        .toList();
   }
 
   // ADD PRODUCT
@@ -30,41 +39,48 @@ class StockServices {
   Future<int> addProduct(Map<String, dynamic> product) async {
     final db = await _db;
 
-    final initialQuantity =
-        (product['quantity'] as num?)?.toInt() ?? 0;
+    final initialQuantity = (product['quantity'] as num?)?.toInt() ?? 0;
+    final category = product['category']?.toString().trim() ?? '';
 
     if (initialQuantity < 0) {
       throw Exception('Initial quantity cannot be negative.');
     }
+    if (category.isEmpty) {
+      throw ArgumentError.value(category, 'category', 'Must not be empty.');
+    }
+    final categoryId = await _getCategoryId(db, category);
 
-    return await db.insert(
-      DatabaseTables.productsTable,
-      {
-        'name': product['name'],
-        'category': product['category'],
-        'price': product['price'],
-        'quantity': initialQuantity,
-        'shopQuantity': 0,
-        'minimumStock': product['minimumStock'] ?? 0,
-        'description': product['description'] ?? '',
-        'isArchived': product['archived'] == true ? 1 : 0,
-      },
-    );
+    return await db.insert(DatabaseTables.productsTable, {
+      'name': product['name'],
+      'category': category,
+      'categoryId': categoryId,
+      'unit': _normalizeUnit(product['unit']),
+      'price': product['price'],
+      'quantity': initialQuantity,
+      'shopQuantity': 0,
+      'minimumStock': product['minimumStock'] ?? 0,
+      'description': product['description'] ?? '',
+      'isArchived': product['archived'] == true ? 1 : 0,
+    });
   }
 
   // UPDATE PRODUCT
 
-  Future<int> updateProduct(
-    int id,
-    Map<String, dynamic> product,
-  ) async {
+  Future<int> updateProduct(int id, Map<String, dynamic> product) async {
     final db = await _db;
+    final category = product['category']?.toString().trim() ?? '';
+    if (category.isEmpty) {
+      throw ArgumentError.value(category, 'category', 'Must not be empty.');
+    }
+    final categoryId = await _getCategoryId(db, category);
 
     return await db.update(
       DatabaseTables.productsTable,
       {
         'name': product['name'],
-        'category': product['category'],
+        'category': category,
+        'categoryId': categoryId,
+        'unit': _normalizeUnit(product['unit']),
         'price': product['price'],
         'minimumStock': product['minimumStock'] ?? 0,
         'description': product['description'] ?? '',
@@ -130,22 +146,21 @@ class StockServices {
   Future<int> addCategory(String name) async {
     final db = await _db;
 
-    return await db.insert(
-      DatabaseTables.categoriesTable,
-      {'name': name},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    return await db.insert(DatabaseTables.categoriesTable, {
+      'name': name,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   // DELETE CATEGORY
 
   Future<bool> deleteCategory(String name) async {
     final db = await _db;
+    final categoryId = await _getCategoryId(db, name);
 
     final products = await db.query(
       DatabaseTables.productsTable,
-      where: 'category = ?',
-      whereArgs: [name],
+      where: 'categoryId = ?',
+      whereArgs: [categoryId],
       limit: 1,
     );
 
@@ -160,6 +175,28 @@ class StockServices {
     );
 
     return true;
+  }
+
+  Future<int> _getCategoryId(DatabaseExecutor db, String name) async {
+    final categories = await db.query(
+      DatabaseTables.categoriesTable,
+      columns: ['id'],
+      where: 'name = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    if (categories.isEmpty) {
+      throw StateError('Category "$name" does not exist.');
+    }
+    return (categories.first['id'] as num).toInt();
+  }
+
+  String _normalizeUnit(dynamic value) {
+    final unit = value?.toString().trim() ?? '';
+    if (unit.isEmpty) {
+      throw ArgumentError.value(value, 'unit', 'Must not be empty.');
+    }
+    return unit;
   }
 
   // SAVE STOCK IN: GODOWN TO SHOP
@@ -189,8 +226,7 @@ class StockServices {
         throw Exception('Product not found or archived.');
       }
 
-      final godownQuantity =
-          (products.first['quantity'] as num).toInt();
+      final godownQuantity = (products.first['quantity'] as num).toInt();
 
       final shopQuantity =
           (products.first['shopQuantity'] as num?)?.toInt() ?? 0;
@@ -215,20 +251,16 @@ class StockServices {
       final reason = [
         if (supplier != null && supplier.trim().isNotEmpty)
           'Supplier: ${supplier.trim()}',
-        if (notes != null && notes.trim().isNotEmpty)
-          'Notes: ${notes.trim()}',
+        if (notes != null && notes.trim().isNotEmpty) 'Notes: ${notes.trim()}',
       ].join(' | ');
 
-      await txn.insert(
-        DatabaseTables.stockMovementsTable,
-        {
-          'productId': productId,
-          'type': 'IN',
-          'quantity': quantity,
-          'reason': reason,
-          'date': date.toIso8601String(),
-        },
-      );
+      await txn.insert(DatabaseTables.stockMovementsTable, {
+        'productId': productId,
+        'type': 'IN',
+        'quantity': quantity,
+        'reason': reason,
+        'date': date.toIso8601String(),
+      });
     });
   }
 
@@ -244,7 +276,8 @@ class StockServices {
         stock_movements.quantity,
         stock_movements.reason,
         stock_movements.date,
-        products.name AS productName
+        products.name AS productName,
+        products.unit AS unit
       FROM stock_movements
       INNER JOIN products
         ON products.id = stock_movements.productId
@@ -292,9 +325,7 @@ class StockServices {
 
       await txn.update(
         DatabaseTables.productsTable,
-        {
-          'shopQuantity': shopQuantity - quantity,
-        },
+        {'shopQuantity': shopQuantity - quantity},
         where: 'id = ?',
         whereArgs: [productId],
       );
@@ -302,20 +333,16 @@ class StockServices {
       final details = [
         if (issuedTo != null && issuedTo.trim().isNotEmpty)
           'Issued to: ${issuedTo.trim()}',
-        if (notes != null && notes.trim().isNotEmpty)
-          'Notes: ${notes.trim()}',
+        if (notes != null && notes.trim().isNotEmpty) 'Notes: ${notes.trim()}',
       ].join(' | ');
 
-      await txn.insert(
-        DatabaseTables.stockMovementsTable,
-        {
-          'productId': productId,
-          'type': 'OUT',
-          'quantity': quantity,
-          'reason': details,
-          'date': date.toIso8601String(),
-        },
-      );
+      await txn.insert(DatabaseTables.stockMovementsTable, {
+        'productId': productId,
+        'type': 'OUT',
+        'quantity': quantity,
+        'reason': details,
+        'date': date.toIso8601String(),
+      });
     });
   }
 
@@ -331,7 +358,8 @@ class StockServices {
         stock_movements.quantity,
         stock_movements.reason,
         stock_movements.date,
-        products.name AS productName
+        products.name AS productName,
+        products.unit AS unit
       FROM stock_movements
       INNER JOIN products
         ON products.id = stock_movements.productId
@@ -351,10 +379,7 @@ class StockServices {
         }
       }
 
-      return {
-        ...entry,
-        'issuedTo': issuedTo,
-      };
+      return {...entry, 'issuedTo': issuedTo};
     }).toList();
   }
 }

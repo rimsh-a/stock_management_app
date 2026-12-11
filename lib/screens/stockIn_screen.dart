@@ -46,6 +46,8 @@ class _StockInScreenState extends State<StockInScreen> {
   int get shopQuantity =>
       (selectedProduct?['shopQuantity'] as num?)?.toInt() ?? 0;
 
+  String get selectedUnit => selectedProduct?['unit']?.toString() ?? 'pcs';
+
   int get transferQuantity => int.tryParse(quantityController.text.trim()) ?? 0;
 
   // Stock In transfers stock FROM Godown TO Shop.
@@ -120,7 +122,8 @@ class _StockInScreenState extends State<StockInScreen> {
 
     if (quantity > godownQuantity) {
       _showMessage(
-        'Stock In quantity cannot exceed Warehouse stock ($godownQuantity)!',
+        'Stock In quantity cannot exceed Warehouse stock '
+        '($godownQuantity $selectedUnit)!',
         isError: true,
       );
       return;
@@ -344,7 +347,7 @@ class _StockInScreenState extends State<StockInScreen> {
             items: products.map((product) {
               return DropdownMenuItem<int>(
                 value: product['id'] as int,
-                child: Text(product['name'] as String),
+                child: Text('${product['name']} (${product['unit'] ?? 'pcs'})'),
               );
             }).toList(),
             onChanged: (value) {
@@ -396,7 +399,7 @@ class _StockInScreenState extends State<StockInScreen> {
               }
 
               if (selectedProductId != null && quantity > godownQuantity) {
-                return 'Only $godownQuantity units available in Warehouse';
+                return 'Only $godownQuantity $selectedUnit available in Warehouse';
               }
 
               return null;
@@ -520,7 +523,7 @@ class _StockInScreenState extends State<StockInScreen> {
             ),
           ),
           Text(
-            quantity.toString(),
+            '$quantity $selectedUnit',
             style: TextStyle(
               color: color,
               fontSize: 18,
@@ -634,7 +637,7 @@ class _StockInScreenState extends State<StockInScreen> {
                     ),
                   ),
                   Text(
-                    '${entry['quantity']}',
+                    '${entry['quantity']} ${entry['unit'] ?? 'pcs'}',
                     style: const TextStyle(
                       color: AppColors.success,
                       fontSize: 17,

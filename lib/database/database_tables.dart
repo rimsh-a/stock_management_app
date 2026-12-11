@@ -1,7 +1,7 @@
 class DatabaseTables {
   // Database name and version
   static const String databaseName = 'stock_management.db';
-  static const int databaseVersion = 4;
+  static const int databaseVersion = 5;
 
   // Products Table
   static const String productsTable = 'products';
@@ -12,6 +12,8 @@ class DatabaseTables {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       category TEXT NOT NULL,
+      categoryId INTEGER NOT NULL REFERENCES $categoriesTable (id),
+      unit TEXT NOT NULL DEFAULT 'pcs',
       price REAL NOT NULL,
       quantity INTEGER NOT NULL DEFAULT 0,
       shopQuantity INTEGER NOT NULL DEFAULT 0,

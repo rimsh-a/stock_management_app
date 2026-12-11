@@ -51,6 +51,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
                 'id': product['id'],
                 'name': product['name'] ?? '',
                 'category': product['category'] ?? '',
+                'unit': product['unit'] ?? 'pcs',
                 'quantity': (product['shopQuantity'] as num?)?.toInt() ?? 0,
                 'price': (product['price'] as num?)?.toDouble() ?? 0.0,
                 'threshold': (product['minimumStock'] as num?)?.toInt() ?? 0,
@@ -536,7 +537,7 @@ class _CurrentStockScreenState extends State<CurrentStockScreen> {
             children: [
               _productInfo(
                 'Available Quantity',
-                '${product['quantity']} units',
+                '${product['quantity']} ${product['unit']}',
               ),
               _productInfo(
                 'Price',

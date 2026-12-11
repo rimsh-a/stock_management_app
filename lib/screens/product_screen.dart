@@ -610,7 +610,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
               const SizedBox(height: 7),
               Text(
-                ' $godownQuantity pcs',
+                ' $godownQuantity ${product['unit'] ?? 'pcs'}',
                 style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 11,
@@ -815,12 +815,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 _detailRow('Product Name', product['name'].toString()),
                 _detailRow('Category', product['category'].toString()),
                 _detailRow('Price', 'Rs. ${product['price']}'),
-                _detailRow('Godown Quantity', '$godownQuantity pcs'),
-                _detailRow('Shop Quantity', '$shopQuantity pcs'),
+                _detailRow(
+                  'Godown Quantity',
+                  '$godownQuantity ${product['unit'] ?? 'pcs'}',
+                ),
+                _detailRow(
+                  'Shop Quantity',
+                  '$shopQuantity ${product['unit'] ?? 'pcs'}',
+                ),
                 _detailRow(
                   'Minimum Stock Level',
-                  '${product['minimumStock'] ?? 0} pcs',
+                  '${product['minimumStock'] ?? 0} ${product['unit'] ?? 'pcs'}',
                 ),
+                _detailRow('Unit', product['unit']?.toString() ?? 'pcs'),
                 _detailRow(
                   'Godown Stock Status',
                   godownQuantity > 0 ? 'In Stock' : 'Out of Stock',
@@ -1050,6 +1057,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController nameController;
+  late final TextEditingController unitController;
   late final TextEditingController priceController;
   late final TextEditingController quantityController;
   late final TextEditingController minimumStockController;
@@ -1067,6 +1075,10 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
 
     nameController = TextEditingController(
       text: product?['name']?.toString() ?? '',
+    );
+
+    unitController = TextEditingController(
+      text: product?['unit']?.toString() ?? '',
     );
 
     priceController = TextEditingController(
@@ -1093,6 +1105,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
   @override
   void dispose() {
     nameController.dispose();
+    unitController.dispose();
     priceController.dispose();
     quantityController.dispose();
     minimumStockController.dispose();
@@ -1150,6 +1163,20 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
                         selectedCategory = value;
                       });
                     }
+                  },
+                ),
+
+                const SizedBox(height: 15),
+
+                _buildField(
+                  controller: unitController,
+                  label: 'Unit (e.g. pcs, kg, L)',
+                  icon: Icons.straighten_outlined,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Enter product unit';
+                    }
+                    return null;
                   },
                 ),
 
@@ -1304,6 +1331,7 @@ class _ProductFormDialogState extends State<ProductFormDialog> {
     final result = <String, dynamic>{
       'name': nameController.text.trim(),
       'category': selectedCategory,
+      'unit': unitController.text.trim(),
       'price': double.parse(priceController.text.trim()),
       'minimumStock': int.tryParse(minimumStockController.text.trim()) ?? 0,
       'description': descriptionController.text.trim(),

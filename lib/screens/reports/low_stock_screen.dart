@@ -56,6 +56,7 @@ class _LowStockScreenState extends State<LowStockScreen> {
               'id': product['id'],
               'name': product['name'] ?? '',
               'category': product['category'] ?? '',
+              'unit': product['unit'] ?? 'pcs',
               'quantity': (product['shopQuantity'] as num?)?.toInt() ?? 0,
               'minimum': (product['minimumStock'] as num?)?.toInt() ?? 0,
               'price': (product['price'] as num?)?.toDouble() ?? 0.0,
@@ -315,9 +316,15 @@ class _LowStockScreenState extends State<LowStockScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(child: _infoItem('Available', '$quantity units')),
-              Expanded(child: _infoItem('Minimum', '$minimum units')),
-              Expanded(child: _infoItem('Shortage', '$shortage units')),
+              Expanded(
+                child: _infoItem('Available', '$quantity ${product['unit']}'),
+              ),
+              Expanded(
+                child: _infoItem('Minimum', '$minimum ${product['unit']}'),
+              ),
+              Expanded(
+                child: _infoItem('Shortage', '$shortage ${product['unit']}'),
+              ),
             ],
           ),
           const SizedBox(height: 12),

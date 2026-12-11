@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
@@ -48,11 +47,9 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     });
 
     try {
-      final stockInEntries =
-          await _stockServices.getStockInEntries();
+      final stockInEntries = await _stockServices.getStockInEntries();
 
-      final stockOutEntries =
-          await _stockServices.getStockOutEntries();
+      final stockOutEntries = await _stockServices.getStockOutEntries();
 
       final List<Map<String, dynamic>> entries = [];
 
@@ -60,40 +57,28 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
       int stockOutTotal = 0;
 
       for (final entry in stockInEntries) {
-        final quantity =
-            int.tryParse(entry['quantity'].toString()) ?? 0;
+        final quantity = int.tryParse(entry['quantity'].toString()) ?? 0;
 
         stockInTotal += quantity;
 
-        entries.add({
-          ...entry,
-          'type': 'Stock In',
-        });
+        entries.add({...entry, 'type': 'Stock In'});
       }
 
       for (final entry in stockOutEntries) {
-        final quantity =
-            int.tryParse(entry['quantity'].toString()) ?? 0;
+        final quantity = int.tryParse(entry['quantity'].toString()) ?? 0;
 
         stockOutTotal += quantity;
 
-        entries.add({
-          ...entry,
-          'type': 'Stock Out',
-        });
+        entries.add({...entry, 'type': 'Stock Out'});
       }
 
       // Sort latest transactions first
       entries.sort((a, b) {
-        final dateA = DateTime.tryParse(
-              a['date']?.toString() ?? '',
-            ) ??
-            DateTime(2000);
+        final dateA =
+            DateTime.tryParse(a['date']?.toString() ?? '') ?? DateTime(2000);
 
-        final dateB = DateTime.tryParse(
-              b['date']?.toString() ?? '',
-            ) ??
-            DateTime(2000);
+        final dateB =
+            DateTime.tryParse(b['date']?.toString() ?? '') ?? DateTime(2000);
 
         return dateB.compareTo(dateA);
       });
@@ -125,8 +110,18 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
     if (date == null) return 'N/A';
 
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
 
     return '${date.day.toString().padLeft(2, '0')} '
@@ -153,17 +148,13 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
     return historyEntries.where((entry) {
       final matchesFilter =
-          selectedFilter == 'All' ||
-          entry['type'] == selectedFilter;
+          selectedFilter == 'All' || entry['type'] == selectedFilter;
 
-      final product =
-          (entry['productName'] ?? '').toString().toLowerCase();
+      final product = (entry['productName'] ?? '').toString().toLowerCase();
 
-      final reason =
-          (entry['reason'] ?? '').toString().toLowerCase();
+      final reason = (entry['reason'] ?? '').toString().toLowerCase();
 
-      final matchesSearch =
-          product.contains(query) || reason.contains(query);
+      final matchesSearch = product.contains(query) || reason.contains(query);
 
       return matchesFilter && matchesSearch;
     }).toList();
@@ -179,12 +170,8 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
         elevation: 0,
         title: const Text(
           'Stock History',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-       
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -285,10 +272,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
             color: AppColors.textSecondary,
             fontSize: 13,
           ),
-          prefixIcon: const Icon(
-            Icons.search,
-            color: AppColors.primary,
-          ),
+          prefixIcon: const Icon(Icons.search, color: AppColors.primary),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   onPressed: () {
@@ -300,8 +284,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
               : null,
           filled: true,
           fillColor: AppColors.white,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: AppColors.border),
@@ -341,18 +324,14 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.warmSand,
+                    color: isSelected ? AppColors.primary : AppColors.warmSand,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     filter,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: isSelected
-                          ? AppColors.white
-                          : AppColors.primary,
+                      color: isSelected ? AppColors.white : AppColors.primary,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -371,9 +350,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
       return const Padding(
         padding: EdgeInsets.all(24),
         child: Center(
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
     }
@@ -383,18 +360,12 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 55,
-              color: AppColors.error,
-            ),
+            const Icon(Icons.error_outline, size: 55, color: AppColors.error),
             const SizedBox(height: 12),
             Text(
               errorMessage!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-              ),
+              style: const TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
             ElevatedButton(
@@ -432,10 +403,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
             const Text(
               'No stock records match your search.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           ],
         ),
@@ -444,20 +412,16 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      child: Column(
-        children: entries.map(_historyCard).toList(),
-      ),
+      child: Column(children: entries.map(_historyCard).toList()),
     );
   }
 
   Widget _historyCard(Map<String, dynamic> entry) {
     final isStockIn = entry['type'] == 'Stock In';
 
-    final Color typeColor =
-        isStockIn ? AppColors.success : AppColors.accent;
+    final Color typeColor = isStockIn ? AppColors.success : AppColors.accent;
 
-    final quantity =
-        int.tryParse(entry['quantity'].toString()) ?? 0;
+    final quantity = int.tryParse(entry['quantity'].toString()) ?? 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
@@ -499,8 +463,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry['productName']?.toString() ??
-                          'Unknown Product',
+                      entry['productName']?.toString() ?? 'Unknown Product',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -522,7 +485,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
                 ),
               ),
               Text(
-                '$quantity units',
+                '$quantity ${entry['unit'] ?? 'pcs'}',
                 style: TextStyle(
                   color: typeColor,
                   fontSize: 14,
@@ -533,10 +496,7 @@ class _StockHistoryScreenState extends State<StockHistoryScreen> {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(
-              height: 1,
-              color: AppColors.border,
-            ),
+            child: Divider(height: 1, color: AppColors.border),
           ),
           Row(
             children: [

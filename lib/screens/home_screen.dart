@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -183,6 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
           'type': 'Stock In',
           'product': entry['productName'] ?? 'Unknown Product',
           'quantity': entry['quantity'] ?? 0,
+          'unit': entry['unit'] ?? 'pcs',
           'date': entry['date'] ?? '',
         });
       }
@@ -193,6 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
           'type': 'Stock Out',
           'product': entry['productName'] ?? 'Unknown Product',
           'quantity': entry['quantity'] ?? 0,
+          'unit': entry['unit'] ?? 'pcs',
           'date': entry['date'] ?? '',
         });
       }
@@ -272,9 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Exit StockEase?'),
-          content: const Text(
-            'Are you sure you want to close the app?',
-          ),
+          content: const Text('Are you sure you want to close the app?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -296,21 +295,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openDrawerPage(
-    String title,
-    IconData icon,
-    String description,
-  ) {
+  void _openDrawerPage(String title, IconData icon, String description) {
     Navigator.pop(context);
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => PlaceholderPage(
-          title: title,
-          icon: icon,
-          description: description,
-        ),
+        builder: (context) =>
+            PlaceholderPage(title: title, icon: icon, description: description),
       ),
     );
   }
@@ -328,9 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.background,
         drawer: _buildDrawer(),
         body: SafeArea(
-          child: currentIndex == 0
-              ? _buildHomeScreen()
-              : screens[currentIndex],
+          child: currentIndex == 0 ? _buildHomeScreen() : screens[currentIndex],
         ),
         bottomNavigationBar: BottomNavBar(
           currentIndex: currentIndex,
@@ -570,10 +560,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.all(15),
               child: Text(
                 'StockEase',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 11,
-                ),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
               ),
             ),
           ],
@@ -605,11 +592,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       dense: true,
-      leading: Icon(
-        icon,
-        color: AppColors.primary,
-        size: 21,
-      ),
+      leading: Icon(icon, color: AppColors.primary, size: 21),
       title: Text(
         title,
         style: const TextStyle(
@@ -688,26 +671,17 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.error_outline,
-            color: AppColors.error,
-          ),
+          const Icon(Icons.error_outline, color: AppColors.error),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               errorMessage!,
-              style: const TextStyle(
-                color: AppColors.error,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: AppColors.error, fontSize: 12),
             ),
           ),
           IconButton(
             onPressed: _loadDashboardData,
-            icon: const Icon(
-              Icons.refresh,
-              color: AppColors.error,
-            ),
+            icon: const Icon(Icons.refresh, color: AppColors.error),
           ),
         ],
       ),
@@ -724,11 +698,7 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(14),
           child: IconButton(
             onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            icon: const Icon(
-              Icons.menu,
-              color: AppColors.white,
-              size: 27,
-            ),
+            icon: const Icon(Icons.menu, color: AppColors.white, size: 27),
           ),
         ),
         const SizedBox(width: 12),
@@ -912,10 +882,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(17),
@@ -935,11 +902,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              color: color,
-              size: 21,
-            ),
+            Icon(icon, color: color, size: 21),
             const SizedBox(height: 4),
 
             Text(
@@ -985,18 +948,11 @@ class _HomeScreenState extends State<HomeScreen> {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 19,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 19),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                color: AppColors.white,
-                size: 30,
-              ),
+              Icon(icon, color: AppColors.white, size: 30),
               const SizedBox(height: 13),
 
               Text(
@@ -1047,10 +1003,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 6),
 
-          _buildStatusBar(
-            inStockRatio,
-            AppColors.success,
-          ),
+          _buildStatusBar(inStockRatio, AppColors.success),
 
           const SizedBox(height: 12),
 
@@ -1064,10 +1017,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 6),
 
-          _buildStatusBar(
-            lowStockRatio,
-            AppColors.warning,
-          ),
+          _buildStatusBar(lowStockRatio, AppColors.warning),
 
           const SizedBox(height: 12),
 
@@ -1081,10 +1031,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 6),
 
-          _buildStatusBar(
-            outOfStockRatio,
-            AppColors.error,
-          ),
+          _buildStatusBar(outOfStockRatio, AppColors.error),
         ],
       ),
     );
@@ -1104,10 +1051,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Container(
           height: 10,
           width: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
 
         const SizedBox(width: 10),
@@ -1156,9 +1100,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(20),
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
     }
@@ -1174,19 +1116,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         child: const Column(
           children: [
-            Icon(
-              Icons.history,
-              color: AppColors.textSecondary,
-              size: 28,
-            ),
+            Icon(Icons.history, color: AppColors.textSecondary, size: 28),
             SizedBox(height: 6),
 
             Text(
               'No recent activity found.',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
           ],
         ),
@@ -1206,20 +1141,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
           final isStockIn = activity['type'] == 'Stock In';
 
-          final color = isStockIn
-              ? AppColors.success
-              : AppColors.accent;
+          final color = isStockIn ? AppColors.success : AppColors.accent;
 
           final icon = isStockIn
               ? Icons.arrow_downward_rounded
               : Icons.arrow_upward_rounded;
 
-          final quantity =
-              int.tryParse(activity['quantity'].toString()) ?? 0;
+          final quantity = int.tryParse(activity['quantity'].toString()) ?? 0;
 
-          final date = DateTime.tryParse(
-            activity['date'].toString(),
-          );
+          final date = DateTime.tryParse(activity['date'].toString());
 
           return Column(
             children: [
@@ -1228,7 +1158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: activity['type'].toString(),
                 subtitle:
                     '${activity['product']} • ${_formatActivityDate(date)}',
-                quantity: '$quantity units',
+                quantity: '$quantity ${activity['unit'] ?? 'pcs'}',
                 color: color,
                 showDivider: index != recentActivities.length - 1,
               ),
@@ -1247,8 +1177,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final hour = date.hour > 12
         ? date.hour - 12
         : date.hour == 0
-            ? 12
-            : date.hour;
+        ? 12
+        : date.hour;
 
     final minute = date.minute.toString().padLeft(2, '0');
 
@@ -1278,11 +1208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: color.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
-                icon,
-                color: color,
-                size: 23,
-              ),
+              child: Icon(icon, color: color, size: 23),
             ),
 
             const SizedBox(width: 8),
@@ -1361,10 +1287,7 @@ class PlaceholderPage extends StatelessWidget {
         foregroundColor: AppColors.white,
         title: Text(
           title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
       ),
       body: Center(
@@ -1380,11 +1303,7 @@ class PlaceholderPage extends StatelessWidget {
                   color: AppColors.warmSand,
                   borderRadius: BorderRadius.circular(25),
                 ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primary,
-                  size: 50,
-                ),
+                child: Icon(icon, color: AppColors.primary, size: 50),
               ),
 
               const SizedBox(height: 22),

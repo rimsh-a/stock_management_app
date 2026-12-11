@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../utils/app_colors.dart';
@@ -8,13 +7,11 @@ class StockMovementScreen extends StatefulWidget {
   const StockMovementScreen({super.key});
 
   @override
-  State<StockMovementScreen> createState() =>
-      _StockMovementScreenState();
+  State<StockMovementScreen> createState() => _StockMovementScreenState();
 }
 
 class _StockMovementScreenState extends State<StockMovementScreen> {
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   final StockServices stockServices = StockServices();
 
@@ -41,11 +38,9 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
     });
 
     try {
-      final stockInEntries =
-          await stockServices.getStockInEntries();
+      final stockInEntries = await stockServices.getStockInEntries();
 
-      final stockOutEntries =
-          await stockServices.getStockOutEntries();
+      final stockOutEntries = await stockServices.getStockOutEntries();
 
       final List<Map<String, dynamic>> allMovements = [];
 
@@ -56,6 +51,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
           'product': entry['productName'] ?? 'Unknown Product',
           'type': 'Stock In',
           'quantity': entry['quantity'] ?? 0,
+          'unit': entry['unit'] ?? 'pcs',
           'reason': entry['reason']?.toString().isNotEmpty == true
               ? entry['reason']
               : 'No reason provided',
@@ -70,6 +66,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
           'product': entry['productName'] ?? 'Unknown Product',
           'type': 'Stock Out',
           'quantity': entry['quantity'] ?? 0,
+          'unit': entry['unit'] ?? 'pcs',
           'reason': entry['reason']?.toString().isNotEmpty == true
               ? entry['reason']
               : 'No reason provided',
@@ -112,50 +109,34 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
   int get _totalStockIn {
     return _movements
         .where((item) => item['type'] == 'Stock In')
-        .fold<int>(
-          0,
-          (total, item) =>
-              total + (item['quantity'] as int),
-        );
+        .fold<int>(0, (total, item) => total + (item['quantity'] as int));
   }
 
   int get _totalStockOut {
     return _movements
         .where((item) => item['type'] == 'Stock Out')
-        .fold<int>(
-          0,
-          (total, item) =>
-              total + (item['quantity'] as int),
-        );
+        .fold<int>(0, (total, item) => total + (item['quantity'] as int));
   }
 
   int get _stockInEntries =>
-      _movements
-          .where((item) => item['type'] == 'Stock In')
-          .length;
+      _movements.where((item) => item['type'] == 'Stock In').length;
 
   int get _stockOutEntries =>
-      _movements
-          .where((item) => item['type'] == 'Stock Out')
-          .length;
+      _movements.where((item) => item['type'] == 'Stock Out').length;
 
   // FILTERED MOVEMENTS
 
   List<Map<String, dynamic>> get _filteredMovements {
     return _movements.where((item) {
-      final product =
-          item['product'].toString().toLowerCase();
+      final product = item['product'].toString().toLowerCase();
 
-      final reason =
-          item['reason'].toString().toLowerCase();
+      final reason = item['reason'].toString().toLowerCase();
 
       final matchesSearch =
-          product.contains(_searchQuery) ||
-          reason.contains(_searchQuery);
+          product.contains(_searchQuery) || reason.contains(_searchQuery);
 
       final matchesFilter =
-          _selectedFilter == 'All' ||
-          item['type'] == _selectedFilter;
+          _selectedFilter == 'All' || item['type'] == _selectedFilter;
 
       return matchesSearch && matchesFilter;
     }).toList();
@@ -169,9 +150,18 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
     if (date == null) return 'Unknown date';
 
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr',
-      'May', 'Jun', 'Jul', 'Aug',
-      'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
 
     return '${date.day.toString().padLeft(2, '0')} '
@@ -207,16 +197,10 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
       appBar: AppBar(
         title: const Text(
           'Stock Movement Report',
-          style: TextStyle(
-            color: AppColors.white,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: AppColors.primary,
-        iconTheme: const IconThemeData(
-          color: AppColors.white,
-        ),
-        
+        iconTheme: const IconThemeData(color: AppColors.white),
       ),
       body: RefreshIndicator(
         color: AppColors.primary,
@@ -254,9 +238,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
                 const Center(
                   child: Padding(
                     padding: EdgeInsets.all(22),
-                    child: CircularProgressIndicator(
-                      color: AppColors.primary,
-                    ),
+                    child: CircularProgressIndicator(color: AppColors.primary),
                   ),
                 )
               else if (_errorMessage != null)
@@ -408,15 +390,11 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         fillColor: AppColors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.border,
-          ),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.border,
-          ),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
       ),
     );
@@ -438,9 +416,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
           selectedColor: AppColors.primary,
           backgroundColor: AppColors.warmSand,
           labelStyle: TextStyle(
-            color: isSelected
-                ? AppColors.white
-                : AppColors.textPrimary,
+            color: isSelected ? AppColors.white : AppColors.textPrimary,
             fontWeight: FontWeight.w600,
           ),
           onSelected: (_) {
@@ -455,13 +431,12 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
 
   // MOVEMENT CARD
 
-  Widget _buildMovementCard(
-    Map<String, dynamic> movement,
-  ) {
+  Widget _buildMovementCard(Map<String, dynamic> movement) {
     final isStockIn = movement['type'] == 'Stock In';
 
-    final Color movementColor =
-        isStockIn ? AppColors.success : AppColors.accent;
+    final Color movementColor = isStockIn
+        ? AppColors.success
+        : AppColors.accent;
 
     final IconData movementIcon = isStockIn
         ? Icons.arrow_downward
@@ -502,11 +477,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      movementIcon,
-                      size: 14,
-                      color: movementColor,
-                    ),
+                    Icon(movementIcon, size: 14, color: movementColor),
                     const SizedBox(width: 4),
                     Text(
                       movement['type'].toString(),
@@ -534,14 +505,11 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
               const SizedBox(width: 7),
               const Text(
                 'Quantity:',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                ),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const Spacer(),
               Text(
-                '${movement['quantity']} units',
+                '${movement['quantity']} ${movement['unit'] ?? 'pcs'}',
                 style: TextStyle(
                   color: movementColor,
                   fontWeight: FontWeight.bold,
@@ -614,11 +582,7 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
       child: Center(
         child: Column(
           children: [
-            Icon(
-              Icons.history,
-              size: 55,
-              color: AppColors.textSecondary,
-            ),
+            Icon(Icons.history, size: 55, color: AppColors.textSecondary),
             SizedBox(height: 12),
             Text(
               'No stock movements found',
@@ -641,17 +605,11 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
         padding: const EdgeInsets.symmetric(vertical: 22),
         child: Column(
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 45,
-              color: AppColors.error,
-            ),
+            const Icon(Icons.error_outline, size: 45, color: AppColors.error),
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-              ),
+              style: const TextStyle(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),

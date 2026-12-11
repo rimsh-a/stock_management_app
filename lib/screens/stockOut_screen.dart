@@ -42,6 +42,8 @@ class _StockOutScreenState extends State<StockOutScreen> {
   int get availableStock =>
       (selectedProduct?['shopQuantity'] as num?)?.toInt() ?? 0;
 
+  String get selectedUnit => selectedProduct?['unit']?.toString() ?? 'pcs';
+
   int get outgoingQuantity => int.tryParse(quantityController.text.trim()) ?? 0;
 
   int get remainingStock => availableStock - outgoingQuantity;
@@ -113,7 +115,8 @@ class _StockOutScreenState extends State<StockOutScreen> {
 
     if (quantity > availableStock) {
       _showMessage(
-        'Stock Out quantity exceeds available Shop stock ($availableStock)!',
+        'Stock Out quantity exceeds available Shop stock '
+        '($availableStock $selectedUnit)!',
         isError: true,
       );
       return;
@@ -337,7 +340,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
             items: products.map((product) {
               return DropdownMenuItem<int>(
                 value: product['id'] as int,
-                child: Text(product['name'] as String),
+                child: Text('${product['name']} (${product['unit'] ?? 'pcs'})'),
               );
             }).toList(),
             onChanged: (value) {
@@ -383,7 +386,8 @@ class _StockOutScreenState extends State<StockOutScreen> {
               }
 
               if (selectedProductId != null && quantity > availableStock) {
-                return 'Quantity cannot exceed Shop stock ($availableStock)';
+                return 'Quantity cannot exceed Shop stock '
+                    '($availableStock $selectedUnit)';
               }
 
               return null;
@@ -501,7 +505,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
             ),
           ),
           Text(
-            quantity.toString(),
+            '$quantity $selectedUnit',
             style: TextStyle(
               color: color,
               fontSize: 18,
@@ -603,7 +607,7 @@ class _StockOutScreenState extends State<StockOutScreen> {
                     ),
                   ),
                   Text(
-                    '${entry['quantity']}',
+                    '${entry['quantity']} ${entry['unit'] ?? 'pcs'}',
                     style: const TextStyle(
                       color: AppColors.error,
                       fontSize: 17,
