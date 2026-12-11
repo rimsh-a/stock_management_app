@@ -369,7 +369,6 @@ class StockServices {
 
     return entries.map((entry) {
       final reason = entry['reason']?.toString() ?? '';
-
       String issuedTo = 'Not specified';
 
       for (final part in reason.split(' | ')) {
@@ -381,5 +380,128 @@ class StockServices {
 
       return {...entry, 'issuedTo': issuedTo};
     }).toList();
+  }
+
+  // Reverse a saved stock movement and restore the stock balances.
+  Future<void> reverseMovement({required int movementId}) async {
+    final db = await _db;
+
+    await db.transaction((txn) async {
+      final movements = await txn.query(
+        DatabaseTables.stockMovementsTable,
+        columns: ['id', 'productId', 'type', 'quantity', 'reason', 'date'],
+        where: 'id = ?',
+        whereArgs: [movementId],
+        limit: 1,
+      );
+
+      if (movements.isEmpty) {
+        throw Exception('Transaction not found.');
+      }
+
+      final movement = movements.first;
+      final productId = (movement['productId'] as num).toInt();
+      final quantity = (movement['quantity'] as num).toInt();
+      final type = movement['type']?.toString().toUpperCase();
+
+      if (type != 'IN' && type != 'OUT') {
+        throw Exception(
+          'Only Stock In and Stock Out transactions can be reversed.',
+        );
+      }
+
+      final products = await txn.query(
+        DatabaseTables.productsTable,
+        columns: ['id', 'quantity', 'shopQuantity'],
+        where: 'id = ?',
+        whereArgs: [productId],
+        limit: 1,
+      );
+
+      if (products.isEmpty) {
+        throw Exception('Product linked to this transaction was not found.');
+      }
+
+      final godownQuantity = (products.first['quantity'] as num).toInt();
+      final shopQuantity = (products.first['shopQuantity'] as num).toInt();
+
+      if (type == 'IN') {
+        if (shopQuantity < quantity) {
+          throw Exception(
+            'Cannot reverse this transaction: Shop stock is lower than $quantity.',
+          );
+        }
+        await txn.update(
+          DatabaseTables.productsTable,
+          {
+            'quantity': godownQuantity + quantity,
+            'shopQuantity': shopQuantity - quantity,
+          },
+          where: 'id = ?',
+          whereArgs: [productId],
+        );
+      } else {
+        await txn.update(
+          DatabaseTables.productsTable,
+          {'shopQuantity': shopQuantity + quantity},
+          where: 'id = ?',
+          whereArgs: [productId],
+        );
+      }
+
+      await txn.delete(
+        DatabaseTables.stockMovementsTable,
+        where: 'id = ?',
+        whereArgs: [movementId],
+      );
+    });
+  }
+
+  // Reconcile the recorded Shop quantity with a physical count.
+  Future<void> reconcilePhysicalStock({
+    required int productId,
+    required int physicalQuantity,
+  }) async {
+    if (physicalQuantity < 0) {
+      throw Exception('Physical stock cannot be negative.');
+    }
+
+    final db = await _db;
+
+    await db.transaction((txn) async {
+      final products = await txn.query(
+        DatabaseTables.productsTable,
+        columns: ['id', 'shopQuantity'],
+        where: 'id = ? AND isArchived = 0',
+        whereArgs: [productId],
+        limit: 1,
+      );
+
+      if (products.isEmpty) {
+        throw Exception('Product not found or archived.');
+      }
+
+      final recordedQuantity = (products.first['shopQuantity'] as num).toInt();
+      final difference = physicalQuantity - recordedQuantity;
+
+      await txn.update(
+        DatabaseTables.productsTable,
+        {'shopQuantity': physicalQuantity},
+        where: 'id = ?',
+        whereArgs: [productId],
+      );
+
+      if (difference != 0) {
+        await txn.insert(DatabaseTables.stockMovementsTable, {
+          'productId': productId,
+          'type': 'ADJUST',
+          'quantity': difference.abs(),
+          'reason':
+              'Physical stock reconciliation: '
+              'Recorded $recordedQuantity, Physical $physicalQuantity',
+          'date': DateTime.now().toIso8601String(),
+        });
+      }
+    });
   }
 }

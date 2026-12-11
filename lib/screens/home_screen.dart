@@ -21,6 +21,8 @@ import 'reports/stock_movement_screen.dart';
 import 'setting/store_information_screen.dart';
 import 'setting/manage_employee_access_screen.dart';
 import 'setting/backup_restore_screen.dart';
+import 'setting/data_reset_screen.dart';
+import 'reports/physical_stock_reconciliation_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -465,6 +467,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   _drawerHeading('REPORTS'),
 
                   _drawerItem(
+                    icon: Icons.fact_check_outlined,
+                    title: 'Physical Stock Reconciliation',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const PhysicalStockReconciliationScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _drawerItem(
                     icon: Icons.inventory_outlined,
                     title: 'Current Stock Report',
                     onTap: () {
@@ -548,6 +565,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         context,
                         MaterialPageRoute(
                           builder: (context) => const BackupRestoreScreen(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  _drawerItem(
+                    icon: Icons.delete_forever_outlined,
+                    title: 'Data Reset',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DataResetScreen(),
                         ),
                       );
                     },

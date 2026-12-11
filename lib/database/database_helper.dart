@@ -236,4 +236,20 @@ class DatabaseHelper {
     }
     _activeUserId = null;
   }
+
+  Future<void> resetActiveUserData() async {
+    if (_activeUserId == null) {
+      throw StateError('No account is active.');
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete(DatabaseTables.stockMovementsTable);
+      await txn.delete(DatabaseTables.permissionsTable);
+      await txn.delete(DatabaseTables.productsTable);
+      await txn.delete(DatabaseTables.categoriesTable);
+      await txn.delete(DatabaseTables.staffTable);
+      await txn.delete(DatabaseTables.storeTable);
+    });
+  }
 }
